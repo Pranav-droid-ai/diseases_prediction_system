@@ -1,0 +1,227 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Manage Symptoms{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-vial text-primary me-2"></i>Symptoms Management
+                    </h5>
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addSymptomModal">
+                        <i class="fas fa-plus me-1"></i> Add Symptom
+                    </button>
+                </div>
+                <div class="card-body">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                            {% for category, message in messages %}
+                                <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show">
+                                    {{ message }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    {% endwith %}
+                    
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Symptom Name</th>
+                                    <th>Description</th>
+                                    <th>Associated Diseases</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for symptom in symptoms %}
+                                <tr>
+                                    <td>{{ symptom.id }}</td>
+                                    <td>{{ symptom.name }}</td>
+                                    <td>{{ symptom.description }}</td>
+                                    <td>
+                                        <span class="badge bg-info">{{ symptom.disease_count }}</span>
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-warning edit-btn" 
+                                                data-id="{{ symptom.id }}"
+                                                data-name="{{ symptom.name }}"
+                                                data-description="{{ symptom.description }}"
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#editSymptomModal">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-danger delete-btn" 
+                                                data-id="{{ symptom.id }}"
+                                                data-name="{{ symptom.name }}"
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#deleteSymptomModal">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="5" class="text-center">No symptoms found</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Import/Export Symptoms</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Import Symptoms from CSV</h6>
+                            <form action="{{ url_for('import_symptoms') }}" method="post" enctype="multipart/form-data">
+                                <div class="input-group mb-3">
+                                    <input type="file" class="form-control" name="file" accept=".csv" required>
+                                    <button class="btn btn-primary" type="submit">
+                                        <i class="fas fa-upload me-1"></i> Import
+                                    </button>
+                                </div>
+                                <small class="text-muted">
+                                    File should have columns: name,description
+                                </small>
+                            </form>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Export Symptoms to CSV</h6>
+                            <a href="{{ url_for('export_symptoms') }}" class="btn btn-success">
+                                <i class="fas fa-download me-1"></i> Export All Symptoms
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Symptom Modal -->
+<div class="modal fade" id="addSymptomModal" tabindex="-1" aria-labelledby="addSymptomModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addSymptomModalLabel">Add New Symptom</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('add_symptom') }}" method="post">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="symptomName" class="form-label">Symptom Name</label>
+                        <input type="text" class="form-control" id="symptomName" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="symptomDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="symptomDescription" name="description" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Symptom</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Symptom Modal -->
+<div class="modal fade" id="editSymptomModal" tabindex="-1" aria-labelledby="editSymptomModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editSymptomModalLabel">Edit Symptom</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('edit_symptom') }}" method="post">
+                <div class="modal-body">
+                    <input type="hidden" id="editSymptomId" name="id">
+                    <div class="mb-3">
+                        <label for="editSymptomName" class="form-label">Symptom Name</label>
+                        <input type="text" class="form-control" id="editSymptomName" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editSymptomDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="editSymptomDescription" name="description" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">Update Symptom</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Symptom Modal -->
+<div class="modal fade" id="deleteSymptomModal" tabindex="-1" aria-labelledby="deleteSymptomModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteSymptomModalLabel">Confirm Delete</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete the symptom "<span id="deleteSymptomName"></span>"?</p>
+                <p class="text-danger">This action cannot be undone!</p>
+            </div>
+            <div class="modal-footer">
+                <form action="{{ url_for('delete_symptom') }}" method="post">
+                    <input type="hidden" id="deleteSymptomId" name="id">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Set up edit modal data
+        const editButtons = document.querySelectorAll('.edit-btn');
+        editButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                const id = this.getAttribute('data-id');
+                const name = this.getAttribute('data-name');
+                const description = this.getAttribute('data-description');
+                
+                document.getElementById('editSymptomId').value = id;
+                document.getElementById('editSymptomName').value = name;
+                document.getElementById('editSymptomDescription').value = description;
+            });
+        });
+        
+        // Set up delete modal data
+        const deleteButtons = document.querySelectorAll('.delete-btn');
+        deleteButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                const id = this.getAttribute('data-id');
+                const name = this.getAttribute('data-name');
+                
+                document.getElementById('deleteSymptomId').value = id;
+                document.getElementById('deleteSymptomName').textContent = name;
+            });
+        });
+    });
+</script>
+{% endblock %}
+{% endblock %} 

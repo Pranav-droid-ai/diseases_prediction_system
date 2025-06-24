@@ -1,0 +1,451 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Model Management{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-brain text-primary me-2"></i>Model Management
+                    </h5>
+                    <div>
+                        <button type="button" class="btn btn-primary" id="retrainBtn">
+                            <i class="fas fa-sync-alt me-1"></i> Retrain Model
+                        </button>
+                        <button type="button" class="btn btn-success" id="exportModelBtn">
+                            <i class="fas fa-download me-1"></i> Export Model
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                            {% for category, message in messages %}
+                                <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show">
+                                    {{ message }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    {% endwith %}
+                    
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <h6 class="mb-0">Current Model Status</h6>
+                                </div>
+                                <div class="card-body">
+                                    <ul class="list-group">
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            <span>Status:</span>
+                                            {% if model.is_loaded %}
+                                                <span class="badge bg-success">Loaded</span>
+                                            {% else %}
+                                                <span class="badge bg-danger">Not Loaded</span>
+                                            {% endif %}
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            <span>Algorithm:</span>
+                                            <span>{{ model.algorithm }}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            <span>Accuracy:</span>
+                                            <span class="badge bg-info">{{ model.accuracy }}%</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            <span>Last Trained:</span>
+                                            <span>{{ model.last_trained }}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            <span>Trained By:</span>
+                                            <span>{{ model.trained_by }}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            <span>Supported Symptoms:</span>
+                                            <span class="badge bg-primary">{{ model.symptom_count }}</span>
+                                        </li>
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            <span>Supported Diseases:</span>
+                                            <span class="badge bg-warning">{{ model.disease_count }}</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <h6 class="mb-0">Model Performance</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-4">
+                                        <h6>Accuracy Metrics</h6>
+                                        <div class="progress mb-3" style="height: 25px;">
+                                            <div class="progress-bar bg-success" role="progressbar" 
+                                                style="width: {{ model.accuracy }}%;" 
+                                                aria-valuenow="{{ model.accuracy }}" aria-valuemin="0" aria-valuemax="100">
+                                                {{ model.accuracy }}%
+                                            </div>
+                                        </div>
+                                        <div class="row g-2 text-center small">
+                                            <div class="col-3">
+                                                <div class="border rounded p-2">
+                                                    <div>Precision</div>
+                                                    <div class="fw-bold">{{ model.precision }}%</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-3">
+                                                <div class="border rounded p-2">
+                                                    <div>Recall</div>
+                                                    <div class="fw-bold">{{ model.recall }}%</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-3">
+                                                <div class="border rounded p-2">
+                                                    <div>F1 Score</div>
+                                                    <div class="fw-bold">{{ model.f1_score }}%</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-3">
+                                                <div class="border rounded p-2">
+                                                    <div>Support</div>
+                                                    <div class="fw-bold">{{ model.support }}</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div>
+                                        <h6>Recent Model Usage</h6>
+                                        <div class="d-flex justify-content-between mb-2">
+                                            <span>Total Predictions:</span>
+                                            <span class="fw-bold">{{ model.total_predictions }}</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between mb-2">
+                                            <span>Predictions Today:</span>
+                                            <span class="fw-bold">{{ model.predictions_today }}</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between">
+                                            <span>Avg. Response Time:</span>
+                                            <span class="fw-bold">{{ model.avg_response_time }} ms</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0">Top Predicted Diseases</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover">
+                                            <thead>
+                                                <tr>
+                                                    <th>Disease</th>
+                                                    <th>Prediction Count</th>
+                                                    <th>Accuracy</th>
+                                                    <th>User Feedback</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for disease in model.top_diseases %}
+                                                <tr>
+                                                    <td>{{ disease.name }}</td>
+                                                    <td>{{ disease.count }}</td>
+                                                    <td>
+                                                        <div class="progress" style="height: 15px;">
+                                                            <div class="progress-bar bg-info" role="progressbar" 
+                                                                style="width: {{ disease.accuracy }}%;" 
+                                                                aria-valuenow="{{ disease.accuracy }}" 
+                                                                aria-valuemin="0" aria-valuemax="100">
+                                                                {{ disease.accuracy }}%
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <i class="fas fa-thumbs-up text-success me-1"></i> {{ disease.positive_feedback }}
+                                                        <i class="fas fa-thumbs-down text-danger ms-3 me-1"></i> {{ disease.negative_feedback }}
+                                                    </td>
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Model Configuration</h5>
+                </div>
+                <div class="card-body">
+                    <form action="{{ url_for('save_model_config') }}" method="post" id="modelConfigForm">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="algorithm" class="form-label">Algorithm</label>
+                                    <select class="form-select" id="algorithm" name="algorithm">
+                                        <option value="random_forest" {% if model.algorithm == 'random_forest' %}selected{% endif %}>Random Forest</option>
+                                        <option value="naive_bayes" {% if model.algorithm == 'naive_bayes' %}selected{% endif %}>Naive Bayes</option>
+                                        <option value="decision_tree" {% if model.algorithm == 'decision_tree' %}selected{% endif %}>Decision Tree</option>
+                                        <option value="svm" {% if model.algorithm == 'svm' %}selected{% endif %}>Support Vector Machine</option>
+                                        <option value="neural_network" {% if model.algorithm == 'neural_network' %}selected{% endif %}>Neural Network</option>
+                                    </select>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="test_size" class="form-label">Test Data Size (%)</label>
+                                    <input type="range" class="form-range" id="test_size" name="test_size" 
+                                           min="10" max="40" value="{{ model.test_size }}" 
+                                           oninput="document.getElementById('test_size_value').textContent = this.value + '%'">
+                                    <div class="text-end small">
+                                        <span id="test_size_value">{{ model.test_size }}%</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="random_state" class="form-label">Random State</label>
+                                    <input type="number" class="form-control" id="random_state" name="random_state" value="{{ model.random_state }}">
+                                    <div class="form-text">Set a fixed value for reproducible results.</div>
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Advanced Parameters</label>
+                                    <div class="card">
+                                        <div class="card-body">
+                                            <div id="randomForestParams" class="algorithm-params {% if model.algorithm != 'random_forest' %}d-none{% endif %}">
+                                                <div class="mb-2">
+                                                    <label for="n_estimators" class="form-label">Number of Trees</label>
+                                                    <input type="number" class="form-control" id="n_estimators" name="n_estimators" value="{{ model.n_estimators }}">
+                                                </div>
+                                                <div class="mb-2">
+                                                    <label for="max_depth" class="form-label">Max Depth</label>
+                                                    <input type="number" class="form-control" id="max_depth" name="max_depth" value="{{ model.max_depth }}">
+                                                </div>
+                                            </div>
+                                            
+                                            <div id="naiveBayesParams" class="algorithm-params {% if model.algorithm != 'naive_bayes' %}d-none{% endif %}">
+                                                <div class="mb-2">
+                                                    <label for="var_smoothing" class="form-label">Variance Smoothing</label>
+                                                    <input type="number" class="form-control" id="var_smoothing" name="var_smoothing" 
+                                                        value="{{ model.var_smoothing }}" step="0.000000001">
+                                                </div>
+                                            </div>
+                                            
+                                            <div id="svmParams" class="algorithm-params {% if model.algorithm != 'svm' %}d-none{% endif %}">
+                                                <div class="mb-2">
+                                                    <label for="kernel" class="form-label">Kernel</label>
+                                                    <select class="form-select" id="kernel" name="kernel">
+                                                        <option value="linear" {% if model.kernel == 'linear' %}selected{% endif %}>Linear</option>
+                                                        <option value="poly" {% if model.kernel == 'poly' %}selected{% endif %}>Polynomial</option>
+                                                        <option value="rbf" {% if model.kernel == 'rbf' %}selected{% endif %}>RBF</option>
+                                                        <option value="sigmoid" {% if model.kernel == 'sigmoid' %}selected{% endif %}>Sigmoid</option>
+                                                    </select>
+                                                </div>
+                                                <div class="mb-2">
+                                                    <label for="c_value" class="form-label">C Value</label>
+                                                    <input type="number" class="form-control" id="c_value" name="c_value" value="{{ model.c_value }}" step="0.1">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="cross_validation" class="form-label">Cross Validation</label>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="cross_validation" name="cross_validation" 
+                                            {% if model.cross_validation %}checked{% endif %}>
+                                        <label class="form-check-label" for="cross_validation">Enable cross-validation</label>
+                                    </div>
+                                    <div id="crossValFolds" class="mt-2 {% if not model.cross_validation %}d-none{% endif %}">
+                                        <label for="cv_folds" class="form-label">Number of Folds</label>
+                                        <input type="number" class="form-control" id="cv_folds" name="cv_folds" value="{{ model.cv_folds }}">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="reset" class="btn btn-secondary">Reset</button>
+                            <button type="submit" class="btn btn-primary">Save Configuration</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Upload Model</h5>
+                </div>
+                <div class="card-body">
+                    <form action="{{ url_for('upload_model') }}" method="post" enctype="multipart/form-data">
+                        <div class="mb-3">
+                            <label for="modelFile" class="form-label">Select Model File</label>
+                            <input class="form-control" type="file" id="modelFile" name="model_file" accept=".pkl,.joblib,.h5">
+                            <div class="form-text">Supported formats: .pkl, .joblib, .h5</div>
+                        </div>
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="submit" class="btn btn-success">Upload Model</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Retrain Model Modal -->
+<div class="modal fade" id="retrainModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Retrain Model</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to retrain the disease prediction model with the current configuration?</p>
+                <p>This process may take several minutes to complete.</p>
+                <div id="retrainProgress" class="mt-3 d-none">
+                    <div class="progress">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" 
+                            aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="width: 0%"></div>
+                    </div>
+                    <p id="retrainStatus" class="text-center mt-2">Preparing to retrain model...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="cancelRetrainBtn">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirmRetrainBtn">Retrain Model</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Show/hide algorithm-specific parameters
+        const algorithmSelect = document.getElementById('algorithm');
+        const algorithmParams = document.querySelectorAll('.algorithm-params');
+        
+        algorithmSelect.addEventListener('change', function() {
+            algorithmParams.forEach(param => {
+                param.classList.add('d-none');
+            });
+            
+            const selected = this.value;
+            if (selected === 'random_forest') {
+                document.getElementById('randomForestParams').classList.remove('d-none');
+            } else if (selected === 'naive_bayes') {
+                document.getElementById('naiveBayesParams').classList.remove('d-none');
+            } else if (selected === 'svm') {
+                document.getElementById('svmParams').classList.remove('d-none');
+            }
+        });
+        
+        // Show/hide cross-validation folds
+        const crossValidationSwitch = document.getElementById('cross_validation');
+        const crossValFolds = document.getElementById('crossValFolds');
+        
+        crossValidationSwitch.addEventListener('change', function() {
+            if (this.checked) {
+                crossValFolds.classList.remove('d-none');
+            } else {
+                crossValFolds.classList.add('d-none');
+            }
+        });
+        
+        // Retrain model
+        document.getElementById('retrainBtn').addEventListener('click', function() {
+            const modal = new bootstrap.Modal(document.getElementById('retrainModal'));
+            modal.show();
+        });
+        
+        document.getElementById('confirmRetrainBtn').addEventListener('click', function() {
+            const progressDiv = document.getElementById('retrainProgress');
+            const progressBar = progressDiv.querySelector('.progress-bar');
+            const statusText = document.getElementById('retrainStatus');
+            const confirmBtn = this;
+            const cancelBtn = document.getElementById('cancelRetrainBtn');
+            
+            // Show progress
+            progressDiv.classList.remove('d-none');
+            confirmBtn.disabled = true;
+            cancelBtn.disabled = true;
+            
+            // Mock progress updates (in a real app, this would be done with server events)
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += 5;
+                progressBar.style.width = `${progress}%`;
+                progressBar.setAttribute('aria-valuenow', progress);
+                
+                if (progress === 100) {
+                    clearInterval(interval);
+                    statusText.textContent = 'Model training complete!';
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1500);
+                } else if (progress === 10) {
+                    statusText.textContent = 'Loading dataset...';
+                } else if (progress === 20) {
+                    statusText.textContent = 'Preprocessing data...';
+                } else if (progress === 40) {
+                    statusText.textContent = 'Splitting training and test data...';
+                } else if (progress === 50) {
+                    statusText.textContent = 'Training model...';
+                } else if (progress === 75) {
+                    statusText.textContent = 'Evaluating model performance...';
+                } else if (progress === 90) {
+                    statusText.textContent = 'Saving trained model...';
+                }
+            }, 500);
+            
+            // Send AJAX request to retrain model
+            fetch('{{ url_for('retrain_model') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(Object.fromEntries(new FormData(document.getElementById('modelConfigForm'))))
+            }).catch(error => {
+                clearInterval(interval);
+                statusText.textContent = `Error: ${error.message}`;
+                confirmBtn.disabled = false;
+                cancelBtn.disabled = false;
+            });
+        });
+        
+        // Export model
+        document.getElementById('exportModelBtn').addEventListener('click', function() {
+            window.location.href = '{{ url_for('export_model') }}';
+        });
+    });
+</script>
+{% endblock %}
+{% endblock %} 

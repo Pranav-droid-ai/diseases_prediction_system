@@ -1,0 +1,101 @@
+@startuml Disease Prediction System Class Diagram
+
+' Define the styling
+skinparam class {
+  BackgroundColor #F8F8F8
+  BorderColor #0B5394
+  ArrowColor #0B5394
+  FontColor #333333
+}
+
+skinparam stereotypeCBackgroundColor #E8F5E9
+skinparam stereotypeCBorderColor #4CAF50
+
+title Disease Prediction System - Class Diagram
+
+' User class
+class User {
+  +id: Integer
+  +username: String
+  +email: String
+  -password_hash: String
+  +is_admin: Boolean
+  +set_password(password: String): void
+  +check_password(password: String): Boolean
+}
+
+' Symptom class
+class Symptom {
+  +id: Integer
+  +name: String
+  +description: String
+  +weight: Float
+}
+
+' Disease class
+class Disease {
+  +id: Integer
+  +name: String
+  +description: String
+}
+
+' Disease-Symptom relationship class
+class DiseaseSymptom {
+  +disease_id: Integer
+  +symptom_id: Integer
+  +weight: Float
+}
+
+' Prediction class
+class Prediction {
+  +id: Integer
+  +user_id: Integer
+  +timestamp: DateTime
+  +symptoms: Array
+  +predicted_disease: String
+  +confidence_score: Float
+}
+
+' Report class
+class Report {
+  +id: Integer
+  +prediction_id: Integer
+  +patient_name: String
+  +age: Integer
+  +gender: String
+  +generated_at: DateTime
+  +report_path: String
+}
+
+' Model class
+class MLModel {
+  +id: Integer
+  +name: String
+  +version: String
+  +created_at: DateTime
+  +accuracy: Float
+  +model_path: String
+  +train(): void
+  +predict(symptoms: Array): Array
+  +evaluate(): Float
+}
+
+' Settings class
+class SystemSettings {
+  +id: Integer
+  +setting_name: String
+  +setting_value: String
+  +updated_at: DateTime
+}
+
+' Relationships
+User "1" -- "many" Prediction : makes >
+Prediction "1" -- "1" Report : generates >
+Disease "many" -- "many" Symptom : has >
+Prediction "1" -- "1" Disease : predicts >
+DiseaseSymptom "many" -- "1" Disease : belongs to >
+DiseaseSymptom "many" -- "1" Symptom : belongs to >
+User "many" -- "many" Report : accesses >
+MLModel "1" -- "many" Prediction : used in >
+
+@enduml 

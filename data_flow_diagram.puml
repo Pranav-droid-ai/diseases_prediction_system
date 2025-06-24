@@ -1,0 +1,72 @@
+@startuml Disease Prediction System Data Flow
+
+' Define the styling
+skinparam ParticipantBackgroundColor #F8F8F8
+skinparam ParticipantBorderColor #0B5394
+skinparam ActorBackgroundColor #E8EAF6
+skinparam ActorBorderColor #3F51B5
+skinparam SequenceArrowColor #0B5394
+skinparam NoteBackgroundColor #FFFDE7
+skinparam NoteBorderColor #FFA000
+skinparam SequenceGroupBackgroundColor #F1F8E9
+skinparam SequenceGroupBorderColor #8BC34A
+
+title Disease Prediction System - Data Flow Diagram
+
+actor User
+participant "Web Interface" as UI
+participant "Flask App" as Flask
+participant "ML Model" as Model
+database "Database" as DB
+participant "Report Generator" as Report
+
+autonumber
+
+== User Authentication ==
+User -> UI: Login/Register
+UI -> Flask: Authenticate user
+Flask -> DB: Validate credentials
+DB --> Flask: Return user data
+Flask --> UI: Authentication result
+UI --> User: Access granted/denied
+
+== Disease Prediction ==
+group Symptom Selection
+    User -> UI: Select symptoms
+    note right: Interactive symptom selection interface
+    UI -> Flask: Submit symptoms
+end
+
+group Prediction Process
+    Flask -> Model: Process symptom data
+    note right: Input vector creation
+    Model -> Model: Apply Naive Bayes algorithm
+    Model --> Flask: Return disease predictions with confidence scores
+    Flask -> DB: Log prediction results
+end
+
+group Results Presentation
+    Flask --> UI: Send prediction results
+    UI --> User: Display predicted diseases
+    User -> UI: Request detailed report
+    UI -> Flask: Generate report request
+    Flask -> Report: Generate PDF report
+    Report -> Flask: Return PDF document
+    Flask --> UI: Serve PDF report
+    UI --> User: Download PDF report
+end
+
+== Admin Operations ==
+group System Management
+    User -> UI: Access admin interface
+    UI -> Flask: Admin request
+    Flask -> DB: Fetch system data
+    DB --> Flask: Return data
+    Flask --> UI: Display admin panel
+    User -> UI: Update system settings
+    UI -> Flask: Apply settings changes
+    Flask -> DB: Update configuration
+    note right: Admin can manage users, symptoms database,\nand retrain the ML model
+end
+
+@enduml 

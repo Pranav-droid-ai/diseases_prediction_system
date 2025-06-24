@@ -1,0 +1,715 @@
+from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, session, send_from_directory
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
+import random
+import math
+import logging
+import os
+import sys
+import pickle
+from datetime import datetime
+import pdfkit
+import jinja2
+from flask_sqlalchemy import SQLAlchemy
+from werkzeug.security import generate_password_hash, check_password_hash
+from functools import wraps
+import csv
+from io import StringIO
+import shutil
+
+# Set up logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Print Python executable and version info
+print(f"Python executable: {sys.executable}")
+print(f"Python version: {sys.version}")
+
+# Configure pdfkit to point to wkhtmltopdf
+try:
+    # Try to detect wkhtmltopdf installation based on the operating system
+    if sys.platform.startswith('win'):
+        # Try common Windows installation paths
+        possible_paths = [
+            r'C:\Program Files\wkhtmltopdf\bin\wkhtmltopdf.exe',
+            r'C:\Program Files (x86)\wkhtmltopdf\bin\wkhtmltopdf.exe'
+        ]
+        for path in possible_paths:
+            if os.path.exists(path):
+                pdfkit_config = pdfkit.configuration(wkhtmltopdf=path)
+                print(f"Found wkhtmltopdf at: {path}")
+                break
+        else:
+            print("wkhtmltopdf not found in common Windows locations")
+            pdfkit_config = None
+    elif sys.platform.startswith('linux'):
+        # On Linux, often installed in PATH
+        pdfkit_config = None  # Let pdfkit find it in PATH
+    elif sys.platform.startswith('darwin'):
+        # Mac OS X
+        possible_paths = [
+            '/usr/local/bin/wkhtmltopdf',
+            '/opt/homebrew/bin/wkhtmltopdf'
+        ]
+        for path in possible_paths:
+            if os.path.exists(path):
+                pdfkit_config = pdfkit.configuration(wkhtmltopdf=path)
+                print(f"Found wkhtmltopdf at: {path}")
+                break
+        else:
+            print("wkhtmltopdf not found in common Mac locations")
+            pdfkit_config = None
+    else:
+        # Other platforms
+        pdfkit_config = None
+except Exception as e:
+    print(f"Warning: pdfkit configuration issue: {e}")
+    pdfkit_config = None
+
+app = Flask(__name__)
+app.debug = True
+app.secret_key = 'your_secret_key_here'  # Required for session management
+
+# Database configuration
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///users.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+db = SQLAlchemy(app)
+
+# User model
+class User(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(128))
+    is_admin = db.Column(db.Boolean, default=False)
+
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+
+# Create database tables
+with app.app_context():
+    # Only create tables if they don't exist
+    db.create_all()  # Create tables with new schema
+    # Don't drop tables on every run - this causes data loss
+    # db.drop_all()  # Drop all existing tables
+
+# Global variables to store model and data
+X = None
+model = None
+symptoms_list = None
+disease_classes = None
+
+# Create necessary directories if they don't exist
+if not os.path.exists('reports'):
+    os.makedirs('reports')
+    
+if not os.path.exists('static'):
+    os.makedirs('static')
+
+def load_or_train_model():
+    global X, model, symptoms_list, disease_classes
+    
+    try:
+        # Check if we have a saved model
+        if os.path.exists('model.pkl') and os.path.exists('data.pkl'):
+            print("Loading saved model and data...")
+            try:
+                with open('model.pkl', 'rb') as f:
+                    model = pickle.load(f)
+                with open('data.pkl', 'rb') as f:
+                    X = pickle.load(f)
+                symptoms_list = list(X.columns)
+                # Get disease classes from the model
+                disease_classes = model.classes_
+                print("Model and data loaded successfully")
+                return True
+            except Exception as e:
+                print(f"Error loading model: {str(e)}")
+                print("Will train a new model...")
+        
+        print("Training new model...")
+        # Check if Training.csv exists
+        if not os.path.exists('Training.csv'):
+            print("ERROR: Training.csv file not found!")
+            print("Please make sure the file is in the correct directory.")
+            return False
+            
+        # Load the dataset
+        df = pd.read_csv('Training.csv')
+        if 'prognosis' not in df.columns:
+            print("ERROR: 'prognosis' column not found in Training.csv!")
+            print("Please check the format of your training data.")
+            return False
+            
+        X = df.iloc[:, :-1]
+        y = df['prognosis']
+        symptoms_list = list(X.columns)
+        
+        # Train the model
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+        model = MultinomialNB()
+        model.fit(X_train, y_train)
+        
+        # Print model accuracy
+        y_pred = model.predict(X_test)
+        accuracy = np.mean(y_pred == y_test)
+        print(f"Model accuracy: {accuracy:.4f}")
+        
+        # Store disease classes
+        disease_classes = model.classes_
+        
+        # Save the model and data
+        with open('model.pkl', 'wb') as f:
+            pickle.dump(model, f)
+        with open('data.pkl', 'wb') as f:
+            pickle.dump(X, f)
+        print("Model trained and saved successfully")
+        return True
+    except Exception as e:
+        print(f"Error in model training/loading: {str(e)}")
+        return False
+
+def generate_report(patient_name, age, gender, symptoms, predictions):
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    report_id = f"REPORT_{timestamp}"
+    
+    # Load the report template
+    template_loader = jinja2.FileSystemLoader('templates')
+    template_env = jinja2.Environment(loader=template_loader)
+    template = template_env.get_template('report_template.html')
+    
+    # Prepare the report data
+    report_data = {
+        'report_id': report_id,
+        'date': datetime.now().strftime("%B %d, %Y"),
+        'time': datetime.now().strftime("%I:%M %p"),
+        'patient_name': patient_name,
+        'age': age,
+        'gender': gender,
+        'symptoms': symptoms,
+        'predictions': predictions
+    }
+    
+    # Render the HTML
+    html_out = template.render(report_data)
+    
+    # Save HTML file as fallback
+    html_path = f"reports/{report_id}.html"
+    with open(html_path, 'w', encoding='utf-8') as f:
+        f.write(html_out)
+    
+    # Try to generate PDF if configuration is available
+    pdf_path = f"reports/{report_id}.pdf"
+    if pdfkit_config:
+        try:
+            pdfkit.from_string(html_out, pdf_path, configuration=pdfkit_config, options={
+                'page-size': 'A4',
+                'margin-top': '0.75in',
+                'margin-right': '0.75in',
+                'margin-bottom': '0.75in',
+                'margin-left': '0.75in',
+                'encoding': "UTF-8",
+                'no-outline': None
+            })
+            logger.info(f"PDF report generated successfully: {pdf_path}")
+        except Exception as e:
+            logger.error(f"Error generating PDF: {str(e)}")
+            logger.info(f"Falling back to HTML report: {html_path}")
+            return report_id
+    else:
+        logger.info(f"PDF generation skipped, using HTML report: {html_path}")
+    
+    return report_id
+
+# Initialize model and data
+load_or_train_model()
+
+# Create the admin user if it doesn't exist
+def create_admin():
+    with app.app_context():
+        admin = User.query.filter_by(username='admin').first()
+        if not admin:
+            admin = User(
+                username='admin',
+                email='admin@system.com',
+                is_admin=True
+            )
+            admin.set_password('admin123')
+            db.session.add(admin)
+            db.session.commit()
+            print("Admin user created successfully")
+
+# Admin required decorator
+def admin_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not session.get('user_id'):
+            flash('Please log in first.', 'error')
+            return redirect(url_for('login'))
+        
+        user = User.query.get(session['user_id'])
+        if not user or not user.is_admin:
+            flash('Admin access required.', 'error')
+            return redirect(url_for('home'))
+            
+        return f(*args, **kwargs)
+    return decorated_function
+
+@app.route('/')
+def home():
+    return render_template('index.html')
+
+@app.route('/predict', methods=['POST'])
+def predict():
+    try:
+        # Check if model is loaded
+        if model is None or X is None or symptoms_list is None:
+            logger.error("Model not loaded properly. X, model or symptoms_list is None.")
+            return jsonify({
+                'status': 'error',
+                'message': 'System not initialized properly. Please restart the application.'
+            }), 500
+        
+        # Get data from the request
+        data = request.json
+        if not data:
+            return jsonify({
+                'status': 'error',
+                'message': 'No data provided in request'
+            }), 400
+            
+        symptoms = data.get('symptoms', [])
+        if not symptoms:
+            return jsonify({
+                'status': 'error',
+                'message': 'No symptoms provided'
+            }), 400
+            
+        patient_info = data.get('patient_info', {})
+        
+        # Create input vector
+        input_vector = np.zeros(len(X.columns))
+        found_symptoms = False
+        for symptom in symptoms:
+            if symptom in X.columns:
+                input_vector[X.columns.get_loc(symptom)] = 1
+                found_symptoms = True
+                
+        if not found_symptoms:
+            return jsonify({
+                'status': 'error',
+                'message': 'None of the provided symptoms were recognized by the system'
+            }), 400
+        
+        # Make prediction and get all probabilities
+        probabilities = model.predict_proba([input_vector])[0]
+        
+        # Create list of diseases and their probabilities
+        predictions = []
+        for disease, prob in zip(disease_classes, probabilities):
+            if prob > 0.01:  # Only include diseases with >1% probability
+                predictions.append({
+                    'disease': disease,
+                    'probability': float(prob)
+                })
+        
+        # Sort by probability in descending order
+        predictions.sort(key=lambda x: x['probability'], reverse=True)
+        
+        if not predictions:
+            return jsonify({
+                'status': 'warning',
+                'message': 'No significant disease matches found for the given symptoms',
+                'predictions': []
+            })
+        
+        # Generate report if patient info is provided
+        report_id = None
+        if patient_info:
+            try:
+                report_id = generate_report(
+                    patient_info.get('name', 'Anonymous'),
+                    patient_info.get('age', 'N/A'),
+                    patient_info.get('gender', 'N/A'),
+                    symptoms,
+                    predictions
+                )
+            except Exception as e:
+                logger.error(f"Error generating report: {str(e)}")
+                # Continue without report if it fails
+        
+        return jsonify({
+            'predictions': predictions,
+            'report_id': report_id,
+            'status': 'success'
+        })
+    except Exception as e:
+        logger.error(f"Error in prediction: {str(e)}")
+        return jsonify({
+            'status': 'error',
+            'message': str(e)
+        }), 500
+
+@app.route('/symptoms')
+def get_symptoms():
+    try:
+        if symptoms_list is None or len(symptoms_list) == 0:
+            logger.error("Symptoms list is not available")
+            return jsonify([])
+            
+        return jsonify(symptoms_list)
+    except Exception as e:
+        logger.error(f"Error getting symptoms: {str(e)}")
+        return jsonify([]), 500
+
+@app.route('/download_report/<report_id>')
+def download_report(report_id):
+    try:
+        # First try to get PDF
+        pdf_path = f"reports/{report_id}.pdf"
+        html_path = f"reports/{report_id}.html"
+        
+        logger.info(f"Attempting to download report: {report_id}")
+        logger.info(f"Checking PDF path: {pdf_path}")
+        logger.info(f"Checking HTML path: {html_path}")
+        
+        if os.path.exists(pdf_path):
+            logger.info(f"PDF report found, serving: {pdf_path}")
+            return send_file(pdf_path, as_attachment=True, download_name=f"Report_{report_id}.pdf")
+        elif os.path.exists(html_path):
+            logger.info(f"HTML report found, serving: {html_path}")
+            return send_file(html_path, as_attachment=True, download_name=f"Report_{report_id}.html")
+        else:
+            logger.error(f"Report not found for ID: {report_id}")
+            # Check if reports directory exists
+            if not os.path.exists('reports'):
+                logger.error("Reports directory does not exist!")
+                return jsonify({
+                    'status': 'error',
+                    'message': 'Reports directory does not exist'
+                }), 500
+                
+            # List available reports for debugging
+            available_reports = os.listdir('reports')
+            logger.info(f"Available reports: {available_reports}")
+            
+            return jsonify({
+                'status': 'error',
+                'message': 'Report not found'
+            }), 404
+    except Exception as e:
+        logger.error(f"Error in download_report: {str(e)}")
+        return jsonify({
+            'status': 'error',
+            'message': str(e)
+        }), 500
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    if request.method == 'POST':
+        username = request.form.get('username')
+        email = request.form.get('email')
+        password = request.form.get('password')
+        confirm_password = request.form.get('confirm_password')
+
+        # Validation
+        if not all([username, email, password, confirm_password]):
+            flash('All fields are required', 'error')
+            return render_template('register.html')
+
+        if password != confirm_password:
+            flash('Passwords do not match', 'error')
+            return render_template('register.html')
+
+        # Check if user already exists
+        if User.query.filter_by(username=username).first():
+            flash('Username already exists', 'error')
+            return render_template('register.html')
+
+        if User.query.filter_by(email=email).first():
+            flash('Email already registered', 'error')
+            return render_template('register.html')
+
+        # Create new user
+        user = User(username=username, email=email)
+        user.set_password(password)
+        
+        try:
+            db.session.add(user)
+            db.session.commit()
+            flash('Registration successful! Please login.', 'success')
+            return redirect(url_for('login'))
+        except Exception as e:
+            db.session.rollback()
+            flash('An error occurred during registration', 'error')
+            return render_template('register.html')
+
+    return render_template('register.html')
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+
+        if not username or not password:
+            flash('Please enter both username and password', 'error')
+            return render_template('login.html')
+
+        user = User.query.filter_by(username=username).first()
+
+        if user and user.check_password(password):
+            session['user_id'] = user.id
+            session['username'] = user.username
+            flash('Login successful!', 'success')
+            
+            # Redirect admin users to admin dashboard
+            if user.is_admin:
+                return redirect(url_for('admin_dashboard'))
+            return redirect(url_for('home'))
+        else:
+            flash('Invalid username or password', 'error')
+            return render_template('login.html')
+
+    return render_template('login.html')
+
+@app.route('/logout')
+def logout():
+    session.pop('user_id', None)
+    session.pop('username', None)
+    flash('You have been logged out', 'success')
+    return redirect(url_for('login'))
+
+@app.route('/admin')
+@admin_required
+def admin_dashboard():
+    try:
+        # Get count of users
+        users_count = User.query.count()
+        
+        # Get available symptoms count
+        symptoms_count = len(symptoms_list) if symptoms_list else 0
+        
+        # Check if model is loaded
+        model_loaded = model is not None
+        
+        # Try to get model modification time
+        last_model_update = "Unknown"
+        if os.path.exists('model.pkl'):
+            mod_time = os.path.getmtime('model.pkl')
+            last_model_update = datetime.fromtimestamp(mod_time).strftime('%Y-%m-%d %H:%M:%S')
+        
+        return render_template('admin/dashboard.html', 
+                              users_count=users_count,
+                              symptoms_count=symptoms_count,
+                              model_loaded=model_loaded,
+                              last_model_update=last_model_update,
+                              diagnoses_count="N/A")  # We don't track this yet
+    except Exception as e:
+        logger.error(f"Error rendering admin dashboard: {str(e)}")
+        # Create a basic fallback template in case the admin template is missing
+        return f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Admin Dashboard</title>
+            <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+        </head>
+        <body>
+            <div class="container mt-5">
+                <div class="alert alert-warning">
+                    <h4>Admin Dashboard Error</h4>
+                    <p>There was an error loading the admin dashboard template: {str(e)}</p>
+                    <p>Make sure the admin templates are properly installed.</p>
+                </div>
+                <div class="mt-3">
+                    <a href="/" class="btn btn-primary">Back to Home</a>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+
+@app.route('/admin/symptoms', methods=['GET', 'POST'])
+@admin_required
+def manage_symptoms():
+    if request.method == 'POST':
+        if 'file' not in request.files:
+            flash('No file uploaded', 'error')
+            return redirect(request.url)
+        
+        file = request.files['file']
+        if file.filename == '':
+            flash('No file selected', 'error')
+            return redirect(request.url)
+        
+        if file and file.filename.endswith('.csv'):
+            try:
+                # Read the CSV file
+                stream = StringIO(file.stream.read().decode("UTF8"), newline=None)
+                csv_input = csv.reader(stream)
+                
+                # Update symptoms list
+                global symptoms_list
+                symptoms_list = [row[0] for row in csv_input if row]  # Assuming one symptom per row
+                
+                # Save to a file
+                with open('symptoms.csv', 'w', newline='') as f:
+                    writer = csv.writer(f)
+                    for symptom in symptoms_list:
+                        writer.writerow([symptom])
+                
+                flash('Symptoms updated successfully', 'success')
+            except Exception as e:
+                flash(f'Error updating symptoms: {str(e)}', 'error')
+        else:
+            flash('Please upload a CSV file', 'error')
+            
+    return render_template('admin/symptoms.html', symptoms=symptoms_list)
+
+@app.route('/admin/diseases', methods=['GET', 'POST'])
+@admin_required
+def manage_diseases():
+    if request.method == 'POST':
+        if 'file' not in request.files:
+            flash('No file uploaded', 'error')
+            return redirect(request.url)
+        
+        file = request.files['file']
+        if file.filename == '':
+            flash('No file selected', 'error')
+            return redirect(request.url)
+        
+        if file and file.filename.endswith('.csv'):
+            try:
+                # Save the new training data
+                file.save('Training.csv')
+                
+                # Retrain the model
+                load_or_train_model()
+                
+                flash('Disease dataset updated and model retrained successfully', 'success')
+            except Exception as e:
+                flash(f'Error updating disease dataset: {str(e)}', 'error')
+        else:
+            flash('Please upload a CSV file', 'error')
+            
+    return render_template('admin/diseases.html', diseases=list(disease_classes) if disease_classes is not None else [])
+
+@app.route('/admin/users')
+@admin_required
+def manage_users():
+    users = User.query.all()
+    return render_template('admin/users.html', users=users)
+
+@app.route('/admin/user/delete/<int:user_id>', methods=['POST'])
+@admin_required
+def delete_user(user_id):
+    if session.get('user_id') == user_id:
+        flash('Cannot delete your own account', 'error')
+        return redirect(url_for('manage_users'))
+        
+    user = User.query.get_or_404(user_id)
+    db.session.delete(user)
+    db.session.commit()
+    flash('User deleted successfully', 'success')
+    return redirect(url_for('manage_users'))
+
+@app.route('/admin/model', methods=['GET', 'POST'])
+@admin_required
+def model_management():
+    """
+    Route to handle model management operations
+    """
+    global model, data
+    
+    model_status = model is not None
+    model_file_exists = os.path.exists('model.pkl')
+    data_file_exists = os.path.exists('data.pkl')
+    
+    # Get model info
+    model_info = {
+        'file_exists': model_file_exists,
+        'file_size': os.path.getsize('model.pkl') if model_file_exists else 0,
+        'last_modified': datetime.fromtimestamp(os.path.getmtime('model.pkl')).strftime('%Y-%m-%d %H:%M:%S') if model_file_exists else 'N/A',
+        'loaded': model is not None
+    }
+    
+    # Handle form submission for model operations
+    if request.method == 'POST':
+        action = request.form.get('action')
+        
+        if action == 'reload':
+            try:
+                # Reload the model
+                model, data = None, None
+                load_or_train_model()
+                flash('Model reloaded successfully', 'success')
+            except Exception as e:
+                flash(f'Error reloading model: {str(e)}', 'error')
+        
+        elif action == 'retrain':
+            try:
+                # Retrain the model
+                load_or_train_model(force_retrain=True)
+                flash('Model retrained successfully', 'success')
+            except Exception as e:
+                flash(f'Error retraining model: {str(e)}', 'error')
+        
+        elif action == 'backup':
+            try:
+                # Create a backup of the model
+                backup_path = f'backups/model_{datetime.now().strftime("%Y%m%d%H%M%S")}.pkl'
+                os.makedirs('backups', exist_ok=True)
+                shutil.copy('model.pkl', backup_path)
+                flash(f'Model backup created at {backup_path}', 'success')
+            except Exception as e:
+                flash(f'Error creating backup: {str(e)}', 'error')
+                
+        return redirect(url_for('model_management'))
+        
+    return render_template('admin/model_management.html', model_info=model_info)
+
+@app.route('/admin/settings', methods=['GET', 'POST'])
+@admin_required
+def admin_settings():
+    """
+    Route to handle admin settings
+    """
+    # For now, just redirect to admin dashboard
+    # In the future, implement settings functionality
+    flash('Settings functionality is not yet implemented', 'info')
+    return redirect(url_for('admin_dashboard'))
+
+# Add route to serve static files if needed
+@app.route('/static/<path:filename>')
+def static_files(filename):
+    try:
+        return send_from_directory('static', filename)
+    except Exception as e:
+        logger.error(f"Error serving static file {filename}: {str(e)}")
+        return "File not found", 404
+
+if __name__ == '__main__':
+    print("Starting Flask application...")
+    print("Access the web interface at http://localhost:5000")
+    
+    # Initialize model and data
+    if not load_or_train_model():
+        print("ERROR: Failed to load or train model. Application cannot start.")
+        sys.exit(1)
+    
+    # Create admin user if it doesn't exist
+    try:
+        create_admin()  # Create admin user if it doesn't exist
+    except Exception as e:
+        print(f"Warning: Error creating admin user: {e}")
+        print("You may need to manually create an admin user.")
+    
+    # Start the Flask application
+    app.run(host='0.0.0.0', port=5000, debug=True) 

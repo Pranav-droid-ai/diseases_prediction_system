@@ -1,0 +1,448 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Admin Settings{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="fas fa-cog text-primary me-2"></i>Admin Settings
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                            {% for category, message in messages %}
+                                <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show">
+                                    {{ message }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    {% endwith %}
+                    
+                    <ul class="nav nav-tabs" id="settingsTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="profile-tab" data-bs-toggle="tab" data-bs-target="#profile" type="button" role="tab" aria-controls="profile" aria-selected="true">
+                                <i class="fas fa-user-circle me-1"></i> Profile
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="password-tab" data-bs-toggle="tab" data-bs-target="#password" type="button" role="tab" aria-controls="password" aria-selected="false">
+                                <i class="fas fa-key me-1"></i> Change Password
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="system-tab" data-bs-toggle="tab" data-bs-target="#system" type="button" role="tab" aria-controls="system" aria-selected="false">
+                                <i class="fas fa-server me-1"></i> System Settings
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="logs-tab" data-bs-toggle="tab" data-bs-target="#logs" type="button" role="tab" aria-controls="logs" aria-selected="false">
+                                <i class="fas fa-clipboard-list me-1"></i> Logs
+                            </button>
+                        </li>
+                    </ul>
+                    
+                    <div class="tab-content p-3 border border-top-0 rounded-bottom" id="settingsTabsContent">
+                        <!-- Profile Tab -->
+                        <div class="tab-pane fade show active" id="profile" role="tabpanel" aria-labelledby="profile-tab">
+                            <div class="row">
+                                <div class="col-md-3 text-center">
+                                    <div class="mb-3">
+                                        <img src="{{ admin.profile_picture or url_for('static', filename='img/admin-avatar.png') }}" 
+                                             class="img-fluid rounded-circle mb-3" style="max-width: 150px;" alt="Admin Avatar">
+                                        <form action="{{ url_for('upload_profile_picture') }}" method="post" enctype="multipart/form-data">
+                                            <div class="input-group mb-2">
+                                                <input type="file" class="form-control form-control-sm" name="profile_picture" accept="image/*">
+                                                <button type="submit" class="btn btn-sm btn-primary">
+                                                    <i class="fas fa-upload"></i>
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                    <div class="mb-3">
+                                        <p class="mb-1"><strong>{{ admin.username }}</strong></p>
+                                        <span class="badge bg-primary">Administrator</span>
+                                    </div>
+                                    <div class="mb-3 small text-muted">
+                                        <p class="mb-1">Last Login: <br>{{ admin.last_login }}</p>
+                                        <p class="mb-0">Account Created: <br>{{ admin.created_on }}</p>
+                                    </div>
+                                </div>
+                                
+                                <div class="col-md-9">
+                                    <form action="{{ url_for('update_admin_profile') }}" method="post">
+                                        <h5 class="mb-3">Profile Information</h5>
+                                        <div class="row g-3">
+                                            <div class="col-md-6">
+                                                <label for="fullName" class="form-label">Full Name</label>
+                                                <input type="text" class="form-control" id="fullName" name="full_name" value="{{ admin.full_name }}">
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="email" class="form-label">Email</label>
+                                                <input type="email" class="form-control" id="email" name="email" value="{{ admin.email }}">
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="contactNumber" class="form-label">Contact Number</label>
+                                                <input type="tel" class="form-control" id="contactNumber" name="contact_number" value="{{ admin.contact_number }}">
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="designation" class="form-label">Designation</label>
+                                                <input type="text" class="form-control" id="designation" name="designation" value="{{ admin.designation }}">
+                                            </div>
+                                            <div class="col-12">
+                                                <button type="submit" class="btn btn-primary float-end">
+                                                    <i class="fas fa-save me-1"></i> Save Changes
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Password Tab -->
+                        <div class="tab-pane fade" id="password" role="tabpanel" aria-labelledby="password-tab">
+                            <div class="row justify-content-center">
+                                <div class="col-md-8">
+                                    <form action="{{ url_for('change_admin_password') }}" method="post">
+                                        <h5 class="mb-3">Change Password</h5>
+                                        <div class="mb-3">
+                                            <label for="currentPassword" class="form-label">Current Password</label>
+                                            <input type="password" class="form-control" id="currentPassword" name="current_password" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="newPassword" class="form-label">New Password</label>
+                                            <input type="password" class="form-control" id="newPassword" name="new_password" required>
+                                            <div class="form-text">
+                                                Password must be at least 8 characters and include uppercase, lowercase, numbers, and special characters.
+                                            </div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="confirmPassword" class="form-label">Confirm New Password</label>
+                                            <input type="password" class="form-control" id="confirmPassword" name="confirm_password" required>
+                                        </div>
+                                        <div class="text-end">
+                                            <button type="submit" class="btn btn-primary">
+                                                <i class="fas fa-key me-1"></i> Update Password
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- System Settings Tab -->
+                        <div class="tab-pane fade" id="system" role="tabpanel" aria-labelledby="system-tab">
+                            <form action="{{ url_for('update_system_settings') }}" method="post">
+                                <h5 class="mb-3">System Configuration</h5>
+                                
+                                <div class="row mb-4">
+                                    <div class="col-md-6">
+                                        <div class="card h-100">
+                                            <div class="card-body">
+                                                <h6 class="card-title">General Settings</h6>
+                                                <div class="mb-3">
+                                                    <label for="siteTitle" class="form-label">Site Title</label>
+                                                    <input type="text" class="form-control" id="siteTitle" name="site_title" value="{{ settings.site_title }}">
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label for="siteLogo" class="form-label">Site Logo URL</label>
+                                                    <input type="text" class="form-control" id="siteLogo" name="site_logo" value="{{ settings.site_logo }}">
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label">User Registration</label>
+                                                    <div class="form-check form-switch">
+                                                        <input class="form-check-input" type="checkbox" id="allowRegistration" name="allow_registration" {% if settings.allow_registration %}checked{% endif %}>
+                                                        <label class="form-check-label" for="allowRegistration">Allow new user registration</label>
+                                                    </div>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label">Maintenance Mode</label>
+                                                    <div class="form-check form-switch">
+                                                        <input class="form-check-input" type="checkbox" id="maintenanceMode" name="maintenance_mode" {% if settings.maintenance_mode %}checked{% endif %}>
+                                                        <label class="form-check-label" for="maintenanceMode">Enable maintenance mode</label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <div class="card h-100">
+                                            <div class="card-body">
+                                                <h6 class="card-title">Email Settings</h6>
+                                                <div class="mb-3">
+                                                    <label for="emailFrom" class="form-label">From Email</label>
+                                                    <input type="email" class="form-control" id="emailFrom" name="email_from" value="{{ settings.email_from }}">
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label for="emailHost" class="form-label">SMTP Host</label>
+                                                    <input type="text" class="form-control" id="emailHost" name="email_host" value="{{ settings.email_host }}">
+                                                </div>
+                                                <div class="row mb-3">
+                                                    <div class="col-md-6">
+                                                        <label for="emailPort" class="form-label">SMTP Port</label>
+                                                        <input type="number" class="form-control" id="emailPort" name="email_port" value="{{ settings.email_port }}">
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label for="emailSecurity" class="form-label">Security</label>
+                                                        <select class="form-select" id="emailSecurity" name="email_security">
+                                                            <option value="none" {% if settings.email_security == 'none' %}selected{% endif %}>None</option>
+                                                            <option value="ssl" {% if settings.email_security == 'ssl' %}selected{% endif %}>SSL</option>
+                                                            <option value="tls" {% if settings.email_security == 'tls' %}selected{% endif %}>TLS</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <div class="form-check form-switch">
+                                                        <input class="form-check-input" type="checkbox" id="sendWelcomeEmail" name="send_welcome_email" {% if settings.send_welcome_email %}checked{% endif %}>
+                                                        <label class="form-check-label" for="sendWelcomeEmail">Send welcome email to new users</label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="card mb-4">
+                                    <div class="card-body">
+                                        <h6 class="card-title">Backup & Recovery</h6>
+                                        <div class="row align-items-center">
+                                            <div class="col-md-6">
+                                                <div class="mb-3">
+                                                    <label for="backupFrequency" class="form-label">Automatic Backup Frequency</label>
+                                                    <select class="form-select" id="backupFrequency" name="backup_frequency">
+                                                        <option value="daily" {% if settings.backup_frequency == 'daily' %}selected{% endif %}>Daily</option>
+                                                        <option value="weekly" {% if settings.backup_frequency == 'weekly' %}selected{% endif %}>Weekly</option>
+                                                        <option value="monthly" {% if settings.backup_frequency == 'monthly' %}selected{% endif %}>Monthly</option>
+                                                        <option value="never" {% if settings.backup_frequency == 'never' %}selected{% endif %}>Never</option>
+                                                    </select>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label for="backupRetention" class="form-label">Backup Retention (days)</label>
+                                                    <input type="number" class="form-control" id="backupRetention" name="backup_retention" value="{{ settings.backup_retention }}">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6 text-center">
+                                                <button type="button" class="btn btn-success mb-2" id="createBackupBtn">
+                                                    <i class="fas fa-download me-1"></i> Create Backup Now
+                                                </button>
+                                                <br>
+                                                <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#restoreBackupModal">
+                                                    <i class="fas fa-upload me-1"></i> Restore from Backup
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="text-end">
+                                    <button type="reset" class="btn btn-secondary me-2">
+                                        <i class="fas fa-undo me-1"></i> Reset
+                                    </button>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save me-1"></i> Save Settings
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                        
+                        <!-- Logs Tab -->
+                        <div class="tab-pane fade" id="logs" role="tabpanel" aria-labelledby="logs-tab">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h5 class="mb-0">System Logs</h5>
+                                <div>
+                                    <select class="form-select form-select-sm" id="logType">
+                                        <option value="all">All Logs</option>
+                                        <option value="error">Error Logs</option>
+                                        <option value="warning">Warning Logs</option>
+                                        <option value="info">Info Logs</option>
+                                        <option value="auth">Authentication Logs</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Timestamp</th>
+                                            <th>Level</th>
+                                            <th>Source</th>
+                                            <th>Message</th>
+                                            <th>User</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for log in logs %}
+                                        <tr class="log-entry log-{{ log.level|lower }}">
+                                            <td class="text-nowrap">{{ log.timestamp }}</td>
+                                            <td>
+                                                <span class="badge bg-{{ log.level_color }}">{{ log.level }}</span>
+                                            </td>
+                                            <td>{{ log.source }}</td>
+                                            <td>{{ log.message }}</td>
+                                            <td>{{ log.user or 'System' }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <div class="d-flex justify-content-between mt-3">
+                                <button type="button" class="btn btn-warning" id="clearLogsBtn">
+                                    <i class="fas fa-trash me-1"></i> Clear Logs
+                                </button>
+                                <a href="{{ url_for('download_logs') }}" class="btn btn-primary">
+                                    <i class="fas fa-download me-1"></i> Download Logs
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Restore Backup Modal -->
+<div class="modal fade" id="restoreBackupModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Restore from Backup</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('restore_backup') }}" method="post" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-1"></i> Warning: Restoring from backup will replace all current data. This action cannot be undone.
+                    </div>
+                    <div class="mb-3">
+                        <label for="backupFile" class="form-label">Select Backup File</label>
+                        <input class="form-control" type="file" id="backupFile" name="backup_file" required>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="confirmBackup" required>
+                            <label class="form-check-label" for="confirmBackup">
+                                I understand this will overwrite all current data
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Restore Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Clear Logs Confirmation Modal -->
+<div class="modal fade" id="clearLogsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Clear Logs</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to clear all logs? This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form action="{{ url_for('clear_logs') }}" method="post">
+                    <button type="submit" class="btn btn-danger">Clear All Logs</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Clear logs confirmation
+        document.getElementById('clearLogsBtn').addEventListener('click', function() {
+            const modal = new bootstrap.Modal(document.getElementById('clearLogsModal'));
+            modal.show();
+        });
+        
+        // Filter logs by type
+        document.getElementById('logType').addEventListener('change', function() {
+            const type = this.value;
+            const logEntries = document.querySelectorAll('.log-entry');
+            
+            if (type === 'all') {
+                logEntries.forEach(entry => {
+                    entry.style.display = '';
+                });
+            } else {
+                logEntries.forEach(entry => {
+                    if (entry.classList.contains('log-' + type)) {
+                        entry.style.display = '';
+                    } else {
+                        entry.style.display = 'none';
+                    }
+                });
+            }
+        });
+        
+        // Create backup
+        document.getElementById('createBackupBtn').addEventListener('click', function() {
+            const btn = this;
+            const originalText = btn.innerHTML;
+            
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Creating Backup...';
+            
+            fetch("{{ url_for('create_backup') }}", {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Backup created successfully.');
+                    if (data.download_url) {
+                        window.location.href = data.download_url;
+                    }
+                } else {
+                    alert('Error creating backup: ' + data.message);
+                }
+            })
+            .catch(error => {
+                alert('Error creating backup: ' + error.message);
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            });
+        });
+        
+        // Password strength validation
+        const newPassword = document.getElementById('newPassword');
+        const confirmPassword = document.getElementById('confirmPassword');
+        
+        if (newPassword && confirmPassword) {
+            const validatePassword = function() {
+                if (newPassword.value !== confirmPassword.value) {
+                    confirmPassword.setCustomValidity("Passwords do not match");
+                } else {
+                    confirmPassword.setCustomValidity("");
+                }
+            };
+            
+            newPassword.addEventListener('change', validatePassword);
+            confirmPassword.addEventListener('keyup', validatePassword);
+        }
+    });
+</script>
+{% endblock extra_js %}
+{% endblock content %} 

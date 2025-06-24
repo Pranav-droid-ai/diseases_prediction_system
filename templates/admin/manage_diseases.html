@@ -1,0 +1,572 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Manage Diseases{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-virus text-danger me-2"></i>Diseases Management
+                    </h5>
+                    <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#addDiseaseModal">
+                        <i class="fas fa-plus me-1"></i> Add Disease
+                    </button>
+                </div>
+                <div class="card-body">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                            {% for category, message in messages %}
+                                <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show">
+                                    {{ message }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    {% endwith %}
+                    
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Disease Name</th>
+                                    <th>Description</th>
+                                    <th>Symptoms</th>
+                                    <th>Precautions</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for disease in diseases %}
+                                <tr>
+                                    <td>{{ disease.id }}</td>
+                                    <td>{{ disease.name }}</td>
+                                    <td>{{ disease.description | truncate(50) }}</td>
+                                    <td>
+                                        <span class="badge bg-info">{{ disease.symptom_count }}</span>
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-info view-precautions-btn" 
+                                                data-id="{{ disease.id }}"
+                                                data-name="{{ disease.name }}"
+                                                data-precautions="{{ disease.precautions|tojson }}"
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#viewPrecautionsModal">
+                                            <i class="fas fa-list"></i>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-primary view-btn" 
+                                                data-id="{{ disease.id }}"
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#viewDiseaseModal">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-warning edit-btn" 
+                                                data-id="{{ disease.id }}"
+                                                data-name="{{ disease.name }}"
+                                                data-description="{{ disease.description }}"
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#editDiseaseModal">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-danger delete-btn" 
+                                                data-id="{{ disease.id }}"
+                                                data-name="{{ disease.name }}"
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#deleteDiseaseModal">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="6" class="text-center">No diseases found</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Import/Export Diseases</h5>
+                    <button id="retrainModelBtn" class="btn btn-success">
+                        <i class="fas fa-sync-alt me-1"></i> Retrain Model
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Import Diseases from CSV</h6>
+                            <form action="{{ url_for('import_diseases') }}" method="post" enctype="multipart/form-data">
+                                <div class="input-group mb-3">
+                                    <input type="file" class="form-control" name="file" accept=".csv" required>
+                                    <button class="btn btn-danger" type="submit">
+                                        <i class="fas fa-upload me-1"></i> Import
+                                    </button>
+                                </div>
+                                <small class="text-muted">
+                                    File should have columns: name,description,symptoms,precautions
+                                </small>
+                            </form>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Export Diseases to CSV</h6>
+                            <a href="{{ url_for('export_diseases') }}" class="btn btn-success">
+                                <i class="fas fa-download me-1"></i> Export All Diseases
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Disease Modal -->
+<div class="modal fade" id="addDiseaseModal" tabindex="-1" aria-labelledby="addDiseaseModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addDiseaseModalLabel">Add New Disease</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('add_disease') }}" method="post">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="diseaseName" class="form-label">Disease Name</label>
+                        <input type="text" class="form-control" id="diseaseName" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="diseaseDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="diseaseDescription" name="description" rows="3" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="diseaseSymptoms" class="form-label">Associated Symptoms</label>
+                        <select class="form-select" id="diseaseSymptoms" name="symptoms" multiple required>
+                            {% for symptom in all_symptoms %}
+                                <option value="{{ symptom.id }}">{{ symptom.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">Hold Ctrl/Cmd to select multiple symptoms</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Precautions</label>
+                        <div id="precautionsContainer">
+                            <div class="input-group mb-2">
+                                <input type="text" class="form-control" name="precautions[]" placeholder="Precaution 1" required>
+                                <button type="button" class="btn btn-outline-secondary remove-precaution" disabled>
+                                    <i class="fas fa-minus"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <button type="button" id="addPrecautionBtn" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-plus me-1"></i> Add Precaution
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Add Disease</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Disease Modal -->
+<div class="modal fade" id="editDiseaseModal" tabindex="-1" aria-labelledby="editDiseaseModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editDiseaseModalLabel">Edit Disease</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('edit_disease') }}" method="post">
+                <div class="modal-body">
+                    <input type="hidden" id="editDiseaseId" name="id">
+                    <div class="mb-3">
+                        <label for="editDiseaseName" class="form-label">Disease Name</label>
+                        <input type="text" class="form-control" id="editDiseaseName" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editDiseaseDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="editDiseaseDescription" name="description" rows="3" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editDiseaseSymptoms" class="form-label">Associated Symptoms</label>
+                        <select class="form-select" id="editDiseaseSymptoms" name="symptoms" multiple required>
+                            {% for symptom in all_symptoms %}
+                                <option value="{{ symptom.id }}">{{ symptom.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">Hold Ctrl/Cmd to select multiple symptoms</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Precautions</label>
+                        <div id="editPrecautionsContainer">
+                            <!-- Will be populated by JavaScript -->
+                        </div>
+                        <button type="button" id="editAddPrecautionBtn" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-plus me-1"></i> Add Precaution
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">Update Disease</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- View Disease Modal -->
+<div class="modal fade" id="viewDiseaseModal" tabindex="-1" aria-labelledby="viewDiseaseModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewDiseaseModalLabel">Disease Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="viewDiseaseContent">
+                    <!-- Will be populated via AJAX -->
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- View Precautions Modal -->
+<div class="modal fade" id="viewPrecautionsModal" tabindex="-1" aria-labelledby="viewPrecautionsModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewPrecautionsModalLabel">Precautions</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <h6 id="precautionsDiseaseTitle"></h6>
+                <ul id="precautionsList" class="list-group mt-3">
+                    <!-- Will be populated by JavaScript -->
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Disease Modal -->
+<div class="modal fade" id="deleteDiseaseModal" tabindex="-1" aria-labelledby="deleteDiseaseModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteDiseaseModalLabel">Confirm Delete</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete the disease "<span id="deleteDiseaseName"></span>"?</p>
+                <p class="text-danger">This action cannot be undone!</p>
+            </div>
+            <div class="modal-footer">
+                <form action="{{ url_for('delete_disease') }}" method="post">
+                    <input type="hidden" id="deleteDiseaseId" name="id">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Retrain Model Modal -->
+<div class="modal fade" id="retrainModelModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Retrain Prediction Model</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to retrain the disease prediction model?</p>
+                <p>This process may take some time to complete.</p>
+                <div id="retrainProgress" class="mt-3 d-none">
+                    <div class="progress">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="width: 0%"></div>
+                    </div>
+                    <p id="retrainStatus" class="text-center mt-2">Preparing to retrain model...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="cancelRetrainBtn">Cancel</button>
+                <button type="button" class="btn btn-success" id="confirmRetrainBtn">Retrain Model</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Add Precaution Button
+        document.getElementById('addPrecautionBtn').addEventListener('click', function() {
+            const container = document.getElementById('precautionsContainer');
+            const precautionCount = container.children.length + 1;
+            
+            const newPrecaution = document.createElement('div');
+            newPrecaution.className = 'input-group mb-2';
+            newPrecaution.innerHTML = `
+                <input type="text" class="form-control" name="precautions[]" placeholder="Precaution ${precautionCount}" required>
+                <button type="button" class="btn btn-outline-secondary remove-precaution">
+                    <i class="fas fa-minus"></i>
+                </button>
+            `;
+            
+            container.appendChild(newPrecaution);
+            
+            // Enable all remove buttons
+            document.querySelectorAll('.remove-precaution').forEach(btn => {
+                btn.disabled = container.children.length <= 1;
+            });
+        });
+        
+        // Remove Precaution Button
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('remove-precaution') || e.target.closest('.remove-precaution')) {
+                const button = e.target.classList.contains('remove-precaution') ? e.target : e.target.closest('.remove-precaution');
+                const container = button.closest('#precautionsContainer') || button.closest('#editPrecautionsContainer');
+                
+                button.closest('.input-group').remove();
+                
+                // Renumber the placeholders
+                Array.from(container.children).forEach((group, index) => {
+                    const input = group.querySelector('input');
+                    input.placeholder = `Precaution ${index + 1}`;
+                });
+                
+                // Disable remove buttons if only one precaution remains
+                document.querySelectorAll('.remove-precaution').forEach(btn => {
+                    btn.disabled = container.children.length <= 1;
+                });
+            }
+        });
+        
+        // View Precautions Button
+        document.querySelectorAll('.view-precautions-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const name = this.getAttribute('data-name');
+                const precautions = JSON.parse(this.getAttribute('data-precautions'));
+                
+                document.getElementById('precautionsDiseaseTitle').textContent = name;
+                
+                const list = document.getElementById('precautionsList');
+                list.innerHTML = '';
+                
+                precautions.forEach(precaution => {
+                    const li = document.createElement('li');
+                    li.className = 'list-group-item';
+                    li.textContent = precaution;
+                    list.appendChild(li);
+                });
+            });
+        });
+        
+        // View Disease Details Button
+        document.querySelectorAll('.view-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const id = this.getAttribute('data-id');
+                const contentDiv = document.getElementById('viewDiseaseContent');
+                
+                // Show loading spinner
+                contentDiv.innerHTML = `
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                `;
+                
+                // Fetch disease details via AJAX (to be implemented in server-side)
+                fetch(`{{ url_for('get_disease_details') }}?id=${id}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        contentDiv.innerHTML = `
+                            <h4>${data.name}</h4>
+                            <hr>
+                            <h6>Description:</h6>
+                            <p>${data.description}</p>
+                            
+                            <h6>Symptoms:</h6>
+                            <div class="mb-3">
+                                ${data.symptoms.map(s => `<span class="badge bg-info me-2 mb-2">${s}</span>`).join('')}
+                            </div>
+                            
+                            <h6>Precautions:</h6>
+                            <ul class="list-group">
+                                ${data.precautions.map(p => `<li class="list-group-item">${p}</li>`).join('')}
+                            </ul>
+                        `;
+                    })
+                    .catch(error => {
+                        contentDiv.innerHTML = `<div class="alert alert-danger">Error loading disease details: ${error.message}</div>`;
+                    });
+            });
+        });
+        
+        // Edit Disease Button
+        document.querySelectorAll('.edit-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const id = this.getAttribute('data-id');
+                const name = this.getAttribute('data-name');
+                const description = this.getAttribute('data-description');
+                
+                document.getElementById('editDiseaseId').value = id;
+                document.getElementById('editDiseaseName').value = name;
+                document.getElementById('editDiseaseDescription').value = description;
+                
+                // Fetch disease details for symptoms and precautions
+                fetch(`{{ url_for('get_disease_details') }}?id=${id}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        // Select appropriate symptoms
+                        const symptomSelect = document.getElementById('editDiseaseSymptoms');
+                        Array.from(symptomSelect.options).forEach(option => {
+                            option.selected = data.symptom_ids.includes(parseInt(option.value));
+                        });
+                        
+                        // Add precautions
+                        const container = document.getElementById('editPrecautionsContainer');
+                        container.innerHTML = '';
+                        
+                        data.precautions.forEach((precaution, index) => {
+                            const newPrecaution = document.createElement('div');
+                            newPrecaution.className = 'input-group mb-2';
+                            newPrecaution.innerHTML = `
+                                <input type="text" class="form-control" name="precautions[]" placeholder="Precaution ${index + 1}" value="${precaution}" required>
+                                <button type="button" class="btn btn-outline-secondary remove-precaution" ${data.precautions.length <= 1 ? 'disabled' : ''}>
+                                    <i class="fas fa-minus"></i>
+                                </button>
+                            `;
+                            
+                            container.appendChild(newPrecaution);
+                        });
+                    })
+                    .catch(error => {
+                        console.error('Error loading disease details:', error);
+                    });
+            });
+        });
+        
+        // Edit Add Precaution Button
+        document.getElementById('editAddPrecautionBtn').addEventListener('click', function() {
+            const container = document.getElementById('editPrecautionsContainer');
+            const precautionCount = container.children.length + 1;
+            
+            const newPrecaution = document.createElement('div');
+            newPrecaution.className = 'input-group mb-2';
+            newPrecaution.innerHTML = `
+                <input type="text" class="form-control" name="precautions[]" placeholder="Precaution ${precautionCount}" required>
+                <button type="button" class="btn btn-outline-secondary remove-precaution">
+                    <i class="fas fa-minus"></i>
+                </button>
+            `;
+            
+            container.appendChild(newPrecaution);
+            
+            // Enable all remove buttons
+            document.querySelectorAll('.remove-precaution').forEach(btn => {
+                btn.disabled = container.children.length <= 1;
+            });
+        });
+        
+        // Delete Disease Button
+        document.querySelectorAll('.delete-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const id = this.getAttribute('data-id');
+                const name = this.getAttribute('data-name');
+                
+                document.getElementById('deleteDiseaseId').value = id;
+                document.getElementById('deleteDiseaseName').textContent = name;
+            });
+        });
+        
+        // Retrain Model
+        document.getElementById('retrainModelBtn').addEventListener('click', function() {
+            const modal = new bootstrap.Modal(document.getElementById('retrainModelModal'));
+            modal.show();
+        });
+        
+        document.getElementById('confirmRetrainBtn').addEventListener('click', function() {
+            const progressDiv = document.getElementById('retrainProgress');
+            const progressBar = progressDiv.querySelector('.progress-bar');
+            const statusText = document.getElementById('retrainStatus');
+            const confirmBtn = this;
+            const cancelBtn = document.getElementById('cancelRetrainBtn');
+            
+            // Show progress
+            progressDiv.classList.remove('d-none');
+            confirmBtn.disabled = true;
+            cancelBtn.disabled = true;
+            
+            // Mock progress updates (in a real app, this would be done with server events)
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += 10;
+                progressBar.style.width = `${progress}%`;
+                progressBar.setAttribute('aria-valuenow', progress);
+                
+                if (progress === 100) {
+                    clearInterval(interval);
+                    statusText.textContent = 'Model training complete!';
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1500);
+                } else if (progress === 10) {
+                    statusText.textContent = 'Preprocessing data...';
+                } else if (progress === 30) {
+                    statusText.textContent = 'Training model...';
+                } else if (progress === 70) {
+                    statusText.textContent = 'Evaluating model performance...';
+                } else if (progress === 90) {
+                    statusText.textContent = 'Saving model...';
+                }
+            }, 800);
+            
+            // Send AJAX request to retrain model
+            fetch('{{ url_for('retrain_model') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            }).catch(error => {
+                clearInterval(interval);
+                statusText.textContent = `Error: ${error.message}`;
+                confirmBtn.disabled = false;
+                cancelBtn.disabled = false;
+            });
+        });
+    });
+</script>
+{% endblock %}
+{% endblock %} 

@@ -1,0 +1,102 @@
+@startuml Disease Prediction System Architecture
+
+' Define the styling
+skinparam rectangle {
+  roundCorner 25
+  BackgroundColor #F8F8F8
+  BorderColor #0B5394
+  FontColor #333333
+}
+
+skinparam database {
+  BackgroundColor #E1F5FE
+  BorderColor #0277BD
+}
+
+skinparam arrow {
+  Color #0B5394
+  FontColor #333333
+}
+
+skinparam component {
+  BackgroundColor #E8EAF6
+  BorderColor #3F51B5
+}
+
+' Title
+title Disease Prediction System Architecture
+
+' Main components
+rectangle "Client Layer" as client {
+  component "Web Browser" as browser
+  component "Symptom Selection UI" as symptomUI
+  component "Authentication UI" as authUI
+  component "Results Display" as resultsUI
+}
+
+rectangle "Application Layer" as app {
+  component "Flask Web Server" as flask {
+    component "Core Logic" as core
+    component "User Management" as userMgmt
+    component "Disease Prediction" as predict
+    component "Authentication" as auth
+  }
+}
+
+rectangle "Data Layer" as data {
+  database "SQLite Database" as sqlite {
+    component "User Data" as userData
+  }
+  database "ML Data Storage" as mlStorage {
+    component "Pickle Files" as pickle
+    component "CSV Training Data" as csv
+  }
+}
+
+rectangle "Machine Learning Layer" as ml {
+  component "Multinomial Naive Bayes Model" as naiveBayes
+  component "Model Training Logic" as training
+  component "Prediction Algorithm" as algorithm
+}
+
+rectangle "Report Generation" as report {
+  component "PDF Generator" as pdf
+  component "Report Templates" as templates
+}
+
+rectangle "Admin Interface" as admin {
+  component "User Management UI" as userAdmin
+  component "System Settings" as settings
+  component "Model Management" as modelAdmin
+}
+
+' Connections
+browser <--> flask : HTTP
+symptomUI --> core : Input Symptoms
+authUI <--> auth : Authentication
+resultsUI <-- core : Display Results
+
+core <--> predict : Process Data
+predict <--> naiveBayes : Make Prediction
+naiveBayes <-- pickle : Load Model
+training --> pickle : Save Model
+training <-- csv : Train from Data
+
+auth <--> userData : Validate User
+userMgmt <--> userData : Manage Users
+
+core --> pdf : Generate Report
+pdf <-- templates : Format Report
+
+admin <--> flask : Admin Functions
+userAdmin <--> userMgmt : Manage Users
+modelAdmin <--> training : Retrain Model
+settings <--> flask : Configure System
+
+' Data flow notes
+note right of symptomUI : User selects symptoms
+note right of naiveBayes : Analyzes symptom patterns
+note right of predict : Returns disease with confidence score
+note left of pdf : Creates downloadable patient reports
+
+@enduml 

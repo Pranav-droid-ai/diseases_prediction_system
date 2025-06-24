@@ -1,0 +1,76 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Manage Symptoms{% endblock %}
+
+{% block content_title %}Manage Symptoms{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Current Symptoms List</h5>
+                <span class="badge bg-primary">{{ symptoms|length }} symptoms</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Symptom Name</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for symptom in symptoms %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>{{ symptom }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="2" class="text-center">No symptoms found</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Update Symptoms</h5>
+            </div>
+            <div class="card-body">
+                <form action="{{ url_for('manage_symptoms') }}" method="post" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label class="form-label">Upload Symptoms CSV</label>
+                        <input type="file" class="form-control" name="file" accept=".csv" required>
+                        <small class="text-muted">
+                            Upload a CSV file with one symptom per row.
+                        </small>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-upload"></i> Upload and Update
+                    </button>
+                </form>
+                
+                <hr>
+                
+                <div class="alert alert-info">
+                    <h6 class="alert-heading">CSV Format</h6>
+                    <p class="mb-0">The CSV file should have:</p>
+                    <ul class="mb-0">
+                        <li>One symptom per row</li>
+                        <li>No header row</li>
+                        <li>UTF-8 encoding</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

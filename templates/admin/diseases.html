@@ -1,0 +1,82 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Manage Diseases{% endblock %}
+
+{% block content_title %}Manage Diseases{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Current Disease Classes</h5>
+                <span class="badge bg-danger">{{ diseases|length }} diseases</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Disease Name</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for disease in diseases %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>{{ disease }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="2" class="text-center">No diseases found</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Update Disease Dataset</h5>
+            </div>
+            <div class="card-body">
+                <form action="{{ url_for('manage_diseases') }}" method="post" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label class="form-label">Upload Training Dataset</label>
+                        <input type="file" class="form-control" name="file" accept=".csv" required>
+                        <small class="text-muted">
+                            Upload a CSV file containing the training dataset.
+                        </small>
+                    </div>
+                    <button type="submit" class="btn btn-danger w-100">
+                        <i class="fas fa-upload"></i> Upload and Retrain
+                    </button>
+                </form>
+                
+                <hr>
+                
+                <div class="alert alert-info">
+                    <h6 class="alert-heading">Dataset Format</h6>
+                    <p class="mb-0">The CSV file should have:</p>
+                    <ul class="mb-0">
+                        <li>Symptoms as columns</li>
+                        <li>Disease as the last column named 'prognosis'</li>
+                        <li>Binary values (0/1) for symptoms</li>
+                        <li>UTF-8 encoding</li>
+                    </ul>
+                </div>
+
+                <div class="alert alert-warning mt-3">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <strong>Warning:</strong> Uploading a new dataset will retrain the model and may take some time.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 
