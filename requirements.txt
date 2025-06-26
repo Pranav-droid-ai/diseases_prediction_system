@@ -13,4 +13,5 @@ click>=8.0.0
 markupsafe>=2.0.0
 scipy>=1.7.0
 joblib>=1.0.0
-threadpoolctl>=2.2.0 
+threadpoolctl>=2.2.0
+gunicorn 
