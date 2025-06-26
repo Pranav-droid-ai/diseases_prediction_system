@@ -697,7 +697,7 @@ def static_files(filename):
 
 if __name__ == '__main__':
     print("Starting Flask application...")
-    print("Access the web interface at http://localhost:5000")
+    print("Access the web interface at http://localhost:8000")
     
     # Initialize model and data
     if not load_or_train_model():
