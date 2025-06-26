@@ -695,21 +695,7 @@ def static_files(filename):
         logger.error(f"Error serving static file {filename}: {str(e)}")
         return "File not found", 404
 
-if __name__ == '__main__':
-    print("Starting Flask application...")
-    print("Access the web interface at http://localhost:8000")
-    
-    # Initialize model and data
-    if not load_or_train_model():
-        print("ERROR: Failed to load or train model. Application cannot start.")
-        sys.exit(1)
-    
-    # Create admin user if it doesn't exist
-    try:
-        create_admin()  # Create admin user if it doesn't exist
-    except Exception as e:
-        print(f"Warning: Error creating admin user: {e}")
-        print("You may need to manually create an admin user.")
-    
-    # Start the Flask application
-    app.run(host='0.0.0.0', port=8000, debug=True)
+if __name__ == "__main__":
+    import os
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
