@@ -10,6 +10,7 @@ import os
 import sys
 import pickle
 from datetime import datetime
+from zoneinfo import ZoneInfo
 import pdfkit
 import jinja2
 from flask_sqlalchemy import SQLAlchemy
@@ -152,7 +153,7 @@ def load_or_train_model():
         return False
 
 def generate_report(patient_name, age, gender, symptoms, predictions):
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y%m%d_%H%M%S")
     report_id = f"REPORT_{timestamp}"
     
     # Load the report template
@@ -161,10 +162,11 @@ def generate_report(patient_name, age, gender, symptoms, predictions):
     template = template_env.get_template('report_template.html')
     
     # Prepare the report data
+    india_time = datetime.now(ZoneInfo("Asia/Kolkata"))
     report_data = {
         'report_id': report_id,
-        'date': datetime.now().strftime("%Y-%m-%d"),
-        'time': datetime.now().strftime("%H:%M"),
+        'date': india_time.strftime("%Y-%m-%d"),
+        'time': india_time.strftime("%H:%M"),
         'patient_name': patient_name,
         'age': age,
         'gender': gender,
