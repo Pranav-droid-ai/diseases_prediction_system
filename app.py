@@ -35,7 +35,6 @@ if ON_RENDER:
     WKHTMLTOPDF_PATH = os.path.join(os.path.dirname(__file__), "bin", "wkhtmltopdf")
     pdfkit_config = pdfkit.configuration(wkhtmltopdf=WKHTMLTOPDF_PATH)
 else:
-    # Force the local path to wkhtmltopdf.exe for Windows
     WKHTMLTOPDF_PATH = r'C:\Users\LENOVO\OneDrive\Desktop\wkhtmltopdf\bin\wkhtmltopdf.exe'
     pdfkit_config = pdfkit.configuration(wkhtmltopdf=WKHTMLTOPDF_PATH)
 
