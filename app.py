@@ -32,7 +32,7 @@ print(f"Python version: {sys.version}")
 # PDFKit configuration
 ON_RENDER = os.environ.get("RENDER", False)
 if ON_RENDER:
-    WKHTMLTOPDF_PATH = os.path.join(os.path.dirname(__file__), "bin", "wkhtmltopdf")
+    WKHTMLTOPDF_PATH = '/usr/bin/wkhtmltopdf'
     pdfkit_config = pdfkit.configuration(wkhtmltopdf=WKHTMLTOPDF_PATH)
 else:
     WKHTMLTOPDF_PATH = r'C:\Users\LENOVO\OneDrive\Desktop\wkhtmltopdf\bin\wkhtmltopdf.exe'
