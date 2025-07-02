@@ -29,46 +29,15 @@ logger = logging.getLogger(__name__)
 print(f"Python executable: {sys.executable}")
 print(f"Python version: {sys.version}")
 
-# Configure pdfkit to point to wkhtmltopdf
-try:
-    # Try to detect wkhtmltopdf installation based on the operating system
-    if sys.platform.startswith('win'):
-        # Try common Windows installation paths
-        possible_paths = [
-            r'C:\Program Files\wkhtmltopdf\bin\wkhtmltopdf.exe',
-            r'C:\Program Files (x86)\wkhtmltopdf\bin\wkhtmltopdf.exe'
-        ]
-        for path in possible_paths:
-            if os.path.exists(path):
-                pdfkit_config = pdfkit.configuration(wkhtmltopdf=path)
-                print(f"Found wkhtmltopdf at: {path}")
-                break
-        else:
-            print("wkhtmltopdf not found in common Windows locations")
-            pdfkit_config = None
-    elif sys.platform.startswith('linux'):
-        # On Linux, often installed in PATH
-        pdfkit_config = None  # Let pdfkit find it in PATH
-    elif sys.platform.startswith('darwin'):
-        # Mac OS X
-        possible_paths = [
-            '/usr/local/bin/wkhtmltopdf',
-            '/opt/homebrew/bin/wkhtmltopdf'
-        ]
-        for path in possible_paths:
-            if os.path.exists(path):
-                pdfkit_config = pdfkit.configuration(wkhtmltopdf=path)
-                print(f"Found wkhtmltopdf at: {path}")
-                break
-        else:
-            print("wkhtmltopdf not found in common Mac locations")
-            pdfkit_config = None
-    else:
-        # Other platforms
-        pdfkit_config = None
-except Exception as e:
-    print(f"Warning: pdfkit configuration issue: {e}")
-    pdfkit_config = None
+# PDFKit configuration
+ON_RENDER = os.environ.get("RENDER", False)
+if ON_RENDER:
+    WKHTMLTOPDF_PATH = os.path.join(os.path.dirname(__file__), "bin", "wkhtmltopdf")
+    pdfkit_config = pdfkit.configuration(wkhtmltopdf=WKHTMLTOPDF_PATH)
+else:
+    # Force the local path to wkhtmltopdf.exe for Windows
+    WKHTMLTOPDF_PATH = r'C:\Users\LENOVO\OneDrive\Desktop\wkhtmltopdf\bin\wkhtmltopdf.exe'
+    pdfkit_config = pdfkit.configuration(wkhtmltopdf=WKHTMLTOPDF_PATH)
 
 app = Flask(__name__)
 app.debug = True
