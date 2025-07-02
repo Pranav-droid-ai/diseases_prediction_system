@@ -18,6 +18,8 @@ from functools import wraps
 import csv
 from io import StringIO
 import shutil
+import smtplib
+from email.message import EmailMessage
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -110,6 +112,13 @@ if not os.path.exists('reports'):
     
 if not os.path.exists('static'):
     os.makedirs('static')
+
+# SMTP configuration (set these as environment variables in Render)
+SMTP_SERVER = os.environ.get('SMTP_SERVER')
+SMTP_PORT = int(os.environ.get('SMTP_PORT', 587))
+SMTP_USERNAME = os.environ.get('SMTP_USERNAME')
+SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD')
+EMAIL_FROM = os.environ.get('EMAIL_FROM')
 
 def load_or_train_model():
     global X, model, symptoms_list, disease_classes
@@ -291,6 +300,15 @@ def predict():
             }), 400
             
         patient_info = data.get('patient_info', {})
+        name = patient_info.get('name', '').strip()
+        age = patient_info.get('age', '').strip()
+        gender = patient_info.get('gender', '').strip()
+        email = patient_info.get('email', '').strip()
+        if not name or not age or not gender or not email:
+            return jsonify({
+                'status': 'error',
+                'message': 'Name, Age, Gender, and Email are required.'
+            }), 400
         
         # Create input vector
         input_vector = np.zeros(len(X.columns))
@@ -333,14 +351,17 @@ def predict():
         if patient_info:
             try:
                 report_id = generate_report(
-                    patient_info.get('name', 'Anonymous'),
-                    patient_info.get('age', 'N/A'),
-                    patient_info.get('gender', 'N/A'),
+                    name,
+                    age,
+                    gender,
                     symptoms,
                     predictions
                 )
+                # Send report to email
+                if email and report_id:
+                    send_report_email(email, report_id)
             except Exception as e:
-                logger.error(f"Error generating report: {str(e)}")
+                logger.error(f"Error generating report or sending email: {str(e)}")
                 # Continue without report if it fails
         
         return jsonify({
@@ -694,6 +715,33 @@ def static_files(filename):
     except Exception as e:
         logger.error(f"Error serving static file {filename}: {str(e)}")
         return "File not found", 404
+
+def send_report_email(to_email, report_id):
+    pdf_path = f"reports/{report_id}.pdf"
+    html_path = f"reports/{report_id}.html"
+    msg = EmailMessage()
+    msg['Subject'] = 'Your Medical Diagnosis Report'
+    msg['From'] = EMAIL_FROM
+    msg['To'] = to_email
+    msg.set_content('Please find your medical diagnosis report attached.')
+    # Attach PDF if available, else HTML
+    if os.path.exists(pdf_path):
+        with open(pdf_path, 'rb') as f:
+            msg.add_attachment(f.read(), maintype='application', subtype='pdf', filename=f'Report_{report_id}.pdf')
+    elif os.path.exists(html_path):
+        with open(html_path, 'rb') as f:
+            msg.add_attachment(f.read(), maintype='text', subtype='html', filename=f'Report_{report_id}.html')
+    else:
+        return False
+    try:
+        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
+            server.starttls()
+            server.login(SMTP_USERNAME, SMTP_PASSWORD)
+            server.send_message(msg)
+        return True
+    except Exception as e:
+        logger.error(f"Error sending email: {e}")
+        return False
 
 if __name__ == "__main__":
     import os

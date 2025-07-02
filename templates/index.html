@@ -656,18 +656,21 @@
                     <h6 class="mb-3">Patient Details</h6>
                     <div class="row g-3">
                         <div class="col-md-4">
-                            <input type="text" class="form-control" id="patientName" placeholder="Patient Name">
+                            <input type="text" class="form-control" id="patientName" placeholder="Patient Name" required>
                         </div>
                         <div class="col-md-4">
-                            <input type="number" class="form-control" id="patientAge" placeholder="Age">
+                            <input type="number" class="form-control" id="patientAge" placeholder="Age" required>
                         </div>
                         <div class="col-md-4">
-                            <select class="form-control" id="patientGender">
+                            <select class="form-control" id="patientGender" required>
                                 <option value="">Select Gender</option>
                                 <option value="Male">Male</option>
                                 <option value="Female">Female</option>
                                 <option value="Other">Other</option>
                             </select>
+                        </div>
+                        <div class="col-md-4">
+                            <input type="email" class="form-control" id="patientEmail" placeholder="Email" required>
                         </div>
                     </div>
                 </div>
@@ -821,6 +824,14 @@
         }
 
         document.getElementById('predictBtn').addEventListener('click', () => {
+            const name = document.getElementById('patientName').value.trim();
+            const age = document.getElementById('patientAge').value.trim();
+            const gender = document.getElementById('patientGender').value.trim();
+            const email = document.getElementById('patientEmail').value.trim();
+            if (!name || !age || !gender || !email) {
+                showError('Please fill in Name, Age, Gender, and Email.');
+                return;
+            }
             if (selectedSymptoms.size === 0) {
                 showError('Please select at least one symptom');
                 return;
@@ -834,9 +845,10 @@
 
             // Get patient information
             const patientInfo = {
-                name: document.getElementById('patientName').value,
-                age: document.getElementById('patientAge').value,
-                gender: document.getElementById('patientGender').value
+                name,
+                age,
+                gender,
+                email
             };
 
             fetch('/predict', {
