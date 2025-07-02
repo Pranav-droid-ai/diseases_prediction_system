@@ -195,8 +195,8 @@ def generate_report(patient_name, age, gender, symptoms, predictions):
     # Prepare the report data
     report_data = {
         'report_id': report_id,
-        'date': datetime.now().strftime("%B %d, %Y"),
-        'time': datetime.now().strftime("%I:%M %p"),
+        'date': datetime.now().strftime("%Y-%m-%d"),
+        'time': datetime.now().strftime("%H:%M"),
         'patient_name': patient_name,
         'age': age,
         'gender': gender,
@@ -357,7 +357,7 @@ def predict():
                     symptoms,
                     predictions
                 )
-                # Send report to email
+                # Send report to email if selected
                 if email and report_id:
                     send_report_email(email, report_id)
             except Exception as e:
