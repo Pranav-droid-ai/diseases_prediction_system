@@ -46,29 +46,34 @@
                         <li class="nav-item">
                             <a class="nav-link {% if request.path == '/contact' %}active{% endif %}" href="/contact">Contact</a>
                         </li>
-                    </ul>
-                    <div class="d-flex">
-                        {% if current_user.is_authenticated %}
-                            <div class="dropdown">
-                                <button class="btn btn-outline-light dropdown-toggle" type="button" id="userDropdown" data-bs-toggle="dropdown">
-                                    <i class="fas fa-user-circle me-1"></i> {{ current_user.username }}
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-end">
-                                    <li><a class="dropdown-item" href="/profile"><i class="fas fa-id-card me-1"></i> Profile</a></li>
-                                    <li><a class="dropdown-item" href="/history"><i class="fas fa-history me-1"></i> History</a></li>
-                                    <li><hr class="dropdown-divider"></li>
-                                    <li><a class="dropdown-item" href="/logout"><i class="fas fa-sign-out-alt me-1"></i> Logout</a></li>
-                                </ul>
-                            </div>
-                        {% else %}
-                            <a href="/login" class="btn btn-outline-light me-2">
-                                <i class="fas fa-sign-in-alt"></i> Login
-                            </a>
-                            <a href="/register" class="btn btn-light">
-                                <i class="fas fa-user-plus"></i> Register
-                            </a>
+                        {% if not current_user.is_authenticated %}
+                            <li class="nav-item">
+                                <a href="/login" class="btn btn-outline-light me-2 my-1 w-100">
+                                    <i class="fas fa-sign-in-alt"></i> Login
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="/register" class="btn btn-light my-1 w-100">
+                                    <i class="fas fa-user-plus"></i> Register
+                                </a>
+                            </li>
                         {% endif %}
+                    </ul>
+                    {% if current_user.is_authenticated %}
+                    <div class="d-flex">
+                        <div class="dropdown">
+                            <button class="btn btn-outline-light dropdown-toggle" type="button" id="userDropdown" data-bs-toggle="dropdown">
+                                <i class="fas fa-user-circle me-1"></i> {{ current_user.username }}
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><a class="dropdown-item" href="/profile"><i class="fas fa-id-card me-1"></i> Profile</a></li>
+                                <li><a class="dropdown-item" href="/history"><i class="fas fa-history me-1"></i> History</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" href="/logout"><i class="fas fa-sign-out-alt me-1"></i> Logout</a></li>
+                            </ul>
+                        </div>
                     </div>
+                    {% endif %}
                 </div>
             </div>
         </nav>
