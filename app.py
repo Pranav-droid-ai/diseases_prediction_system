@@ -21,6 +21,8 @@ from io import StringIO
 import shutil
 import smtplib
 from email.message import EmailMessage
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import func
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -61,6 +63,19 @@ class User(db.Model):
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+
+# Diagnosis model
+class Diagnosis(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    patient_name = db.Column(db.String(120))
+    age = db.Column(db.Integer)
+    gender = db.Column(db.String(20))
+    disease = db.Column(db.String(120))
+    date = db.Column(db.DateTime, default=datetime.utcnow)
+    symptoms = db.Column(db.Text)  # Store as comma-separated string or JSON
+
+    user = db.relationship('User', backref=db.backref('diagnoses', lazy=True))
 
 # Create database tables
 with app.app_context():
@@ -316,6 +331,26 @@ def predict():
                 'predictions': []
             })
         
+        # Save diagnosis to database
+        try:
+            # Get top disease (highest probability)
+            top_disease = predictions[0]['disease'] if predictions else None
+            # Find user if logged in
+            user_id = session.get('user_id') if 'user_id' in session else None
+            diagnosis = Diagnosis(
+                user_id=user_id,
+                patient_name=name,
+                age=int(age) if age else None,
+                gender=gender,
+                disease=top_disease,
+                symptoms=','.join(symptoms),
+                date=datetime.utcnow()
+            )
+            db.session.add(diagnosis)
+            db.session.commit()
+        except SQLAlchemyError as e:
+            logger.error(f"Error saving diagnosis: {str(e)}")
+        
         # Generate report if patient info is provided
         report_id = None
         if patient_info:
@@ -495,12 +530,25 @@ def admin_dashboard():
             mod_time = os.path.getmtime('model.pkl')
             last_model_update = datetime.fromtimestamp(mod_time).strftime('%Y-%m-%d %H:%M:%S')
         
-        return render_template('admin/dashboard.html', 
+        # Analytics for dashboard
+        diagnoses_count = Diagnosis.query.count()
+        # Most common diseases
+        common_diseases = db.session.query(Diagnosis.disease, func.count(Diagnosis.disease)).group_by(Diagnosis.disease).order_by(func.count(Diagnosis.disease).desc()).limit(5).all()
+        # User demographics (age/gender)
+        gender_counts = db.session.query(Diagnosis.gender, func.count(Diagnosis.gender)).group_by(Diagnosis.gender).all()
+        age_groups = db.session.query(
+            ((Diagnosis.age/10).cast(db.Integer)*10).label('age_group'),
+            func.count(Diagnosis.id)
+        ).group_by('age_group').order_by('age_group').all()
+        return render_template('admin/dashboard.html',
                               users_count=users_count,
                               symptoms_count=symptoms_count,
                               model_loaded=model_loaded,
                               last_model_update=last_model_update,
-                              diagnoses_count="N/A")  # We don't track this yet
+                              diagnoses_count=diagnoses_count,
+                              common_diseases=common_diseases,
+                              gender_counts=gender_counts,
+                              age_groups=age_groups)
     except Exception as e:
         logger.error(f"Error rendering admin dashboard: {str(e)}")
         # Create a basic fallback template in case the admin template is missing
@@ -676,6 +724,59 @@ def admin_settings():
     # In the future, implement settings functionality
     flash('Settings functionality is not yet implemented', 'info')
     return redirect(url_for('admin_dashboard'))
+
+@app.route('/admin/analytics_report')
+@admin_required
+def analytics_report():
+    from datetime import datetime
+    india_time = datetime.now(ZoneInfo("Asia/Kolkata"))
+    # Gather analytics data (same as dashboard)
+    users_count = User.query.count()
+    symptoms_count = len(symptoms_list) if symptoms_list else 0
+    model_loaded = model is not None
+    last_model_update = "Unknown"
+    if os.path.exists('model.pkl'):
+        mod_time = os.path.getmtime('model.pkl')
+        last_model_update = datetime.fromtimestamp(mod_time).strftime('%Y-%m-%d %H:%M:%S')
+    diagnoses_count = Diagnosis.query.count()
+    from sqlalchemy import func
+    common_diseases = db.session.query(Diagnosis.disease, func.count(Diagnosis.disease)).group_by(Diagnosis.disease).order_by(func.count(Diagnosis.disease).desc()).limit(5).all()
+    gender_counts = db.session.query(Diagnosis.gender, func.count(Diagnosis.gender)).group_by(Diagnosis.gender).all()
+    age_groups = db.session.query(
+        ((Diagnosis.age/10).cast(db.Integer)*10).label('age_group'),
+        func.count(Diagnosis.id)
+    ).group_by('age_group').order_by('age_group').all()
+    # Render HTML
+    html = render_template('admin/analytics_report.html',
+        date=india_time.strftime("%Y-%m-%d"),
+        time=india_time.strftime("%H:%M"),
+        users_count=users_count,
+        symptoms_count=symptoms_count,
+        model_loaded=model_loaded,
+        last_model_update=last_model_update,
+        diagnoses_count=diagnoses_count,
+        common_diseases=common_diseases,
+        gender_counts=gender_counts,
+        age_groups=age_groups
+    )
+    # Generate PDF
+    pdf_path = f"reports/ADMIN_ANALYTICS_{india_time.strftime('%Y%m%d_%H%M%S')}.pdf"
+    if pdfkit_config:
+        try:
+            pdfkit.from_string(html, pdf_path, configuration=pdfkit_config, options={
+                'page-size': 'A4',
+                'margin-top': '0.75in',
+                'margin-right': '0.75in',
+                'margin-bottom': '0.75in',
+                'margin-left': '0.75in',
+                'encoding': "UTF-8",
+                'no-outline': None
+            })
+            return send_file(pdf_path, as_attachment=True, download_name=os.path.basename(pdf_path))
+        except Exception as e:
+            logger.error(f"Error generating analytics PDF: {str(e)}")
+    # Fallback: return HTML
+    return html
 
 # Add route to serve static files if needed
 @app.route('/static/<path:filename>')
