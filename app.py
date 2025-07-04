@@ -1,3 +1,5 @@
+import matplotlib
+matplotlib.use('Agg')
 from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for, flash, session, send_from_directory
 import pandas as pd
 import numpy as np
@@ -23,6 +25,8 @@ import smtplib
 from email.message import EmailMessage
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import func
+import matplotlib.pyplot as plt
+import io, base64
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -540,6 +544,7 @@ def admin_dashboard():
             ((Diagnosis.age/10).cast(db.Integer)*10).label('age_group'),
             func.count(Diagnosis.id)
         ).group_by('age_group').order_by('age_group').all()
+        patient_details = Diagnosis.query.order_by(Diagnosis.date.desc()).limit(20).all()
         return render_template('admin/dashboard.html',
                               users_count=users_count,
                               symptoms_count=symptoms_count,
@@ -548,7 +553,8 @@ def admin_dashboard():
                               diagnoses_count=diagnoses_count,
                               common_diseases=common_diseases,
                               gender_counts=gender_counts,
-                              age_groups=age_groups)
+                              age_groups=age_groups,
+                              patient_details=patient_details)
     except Exception as e:
         logger.error(f"Error rendering admin dashboard: {str(e)}")
         # Create a basic fallback template in case the admin template is missing
@@ -746,7 +752,52 @@ def analytics_report():
         ((Diagnosis.age/10).cast(db.Integer)*10).label('age_group'),
         func.count(Diagnosis.id)
     ).group_by('age_group').order_by('age_group').all()
-    # Render HTML
+    patient_details = Diagnosis.query.order_by(Diagnosis.date.desc()).limit(20).all()
+    # Most Common Diseases Bar Chart
+    print("[DEBUG] common_diseases:", common_diseases)
+    disease_labels = [d[0] for d in common_diseases]
+    disease_counts = [d[1] for d in common_diseases]
+    print("[DEBUG] disease_labels:", disease_labels)
+    print("[DEBUG] disease_counts:", disease_counts)
+    plt.figure(figsize=(12,6))
+    plt.bar(disease_labels, disease_counts, color='#4158D0')
+    plt.title('Most Common Diseases')
+    plt.tight_layout()
+    buf = io.BytesIO()
+    plt.savefig(buf, format='png')
+    buf.seek(0)
+    disease_chart = base64.b64encode(buf.getvalue()).decode('utf-8')
+    plt.close()
+    # Gender Pie Chart
+    print("[DEBUG] gender_counts:", gender_counts)
+    gender_labels = [g[0] or 'Unknown' for g in gender_counts]
+    gender_vals = [g[1] for g in gender_counts]
+    print("[DEBUG] gender_labels:", gender_labels)
+    print("[DEBUG] gender_vals:", gender_vals)
+    plt.figure(figsize=(9,9))
+    plt.pie(gender_vals, labels=gender_labels, autopct='%1.1f%%', colors=['#C850C0','#4158D0','#FFD700'])
+    plt.title('Gender Distribution')
+    buf = io.BytesIO()
+    plt.savefig(buf, format='png')
+    buf.seek(0)
+    gender_chart = base64.b64encode(buf.getvalue()).decode('utf-8')
+    plt.close()
+    # Age Groups Bar Chart
+    print("[DEBUG] age_groups:", age_groups)
+    age_labels = [f"{a[0]}-{a[0]+9}" for a in age_groups]
+    age_counts = [a[1] for a in age_groups]
+    print("[DEBUG] age_labels:", age_labels)
+    print("[DEBUG] age_counts:", age_counts)
+    plt.figure(figsize=(12,6))
+    plt.bar(age_labels, age_counts, color='#C850C0')
+    plt.title('Age Groups')
+    plt.tight_layout()
+    buf = io.BytesIO()
+    plt.savefig(buf, format='png')
+    buf.seek(0)
+    age_chart = base64.b64encode(buf.getvalue()).decode('utf-8')
+    plt.close()
+    # Pass chart images to template
     html = render_template('admin/analytics_report.html',
         date=india_time.strftime("%Y-%m-%d"),
         time=india_time.strftime("%H:%M"),
@@ -757,7 +808,11 @@ def analytics_report():
         diagnoses_count=diagnoses_count,
         common_diseases=common_diseases,
         gender_counts=gender_counts,
-        age_groups=age_groups
+        age_groups=age_groups,
+        patient_details=patient_details,
+        disease_chart=disease_chart,
+        gender_chart=gender_chart,
+        age_chart=age_chart
     )
     # Generate PDF
     pdf_path = f"reports/ADMIN_ANALYTICS_{india_time.strftime('%Y%m%d_%H%M%S')}.pdf"
