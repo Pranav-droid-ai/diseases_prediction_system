@@ -901,6 +901,31 @@
                         document.getElementById('downloadReport').onclick = () => {
                             window.open(`/download_report/${data.report_id}`, '_blank');
                         };
+                        document.getElementById('sendMailReport').onclick = () => {
+                            const email = document.getElementById('patientEmail').value.trim();
+                            if (!email) {
+                                showError('Email is required to send the report.');
+                                return;
+                            }
+                            fetch(`/send_report/${data.report_id}`, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                },
+                                body: JSON.stringify({ email })
+                            })
+                            .then(response => response.json())
+                            .then(result => {
+                                if (result.status === 'success') {
+                                    alert('Report sent successfully to ' + email);
+                                } else {
+                                    showError(result.message || 'Failed to send report.');
+                                }
+                            })
+                            .catch(error => {
+                                showError('Error sending report: ' + error.message);
+                            });
+                        };
                     }
                 } else if (data.status === 'warning') {
                     document.getElementById('resultCard').style.display = 'block';
