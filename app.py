@@ -366,11 +366,8 @@ def predict():
                     symptoms,
                     predictions
                 )
-                # Send report to email if selected
-                if email and report_id:
-                    send_report_email(email, report_id)
             except Exception as e:
-                logger.error(f"Error generating report or sending email: {str(e)}")
+                logger.error(f"Error generating report: {str(e)}")
                 # Continue without report if it fails
         
         return jsonify({
@@ -868,6 +865,22 @@ def send_report_email(to_email, report_id):
     except Exception as e:
         logger.error(f"Error sending email: {e}")
         return False
+
+@app.route('/send_report/<report_id>', methods=['POST'])
+def send_report(report_id):
+    try:
+        data = request.json or {}
+        email = data.get('email')
+        if not email:
+            return jsonify({'status': 'error', 'message': 'Email is required'}), 400
+        success = send_report_email(email, report_id)
+        if success:
+            return jsonify({'status': 'success', 'message': 'Report sent successfully'})
+        else:
+            return jsonify({'status': 'error', 'message': 'Failed to send report'}), 500
+    except Exception as e:
+        logger.error(f"Error in send_report: {str(e)}")
+        return jsonify({'status': 'error', 'message': str(e)}), 500
 
 if __name__ == "__main__":
     import os
