@@ -50,7 +50,8 @@ app.debug = True
 app.secret_key = 'your_secret_key_here'  # Required for session management
 
 # Database configuration
-app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://neondb_owner:npg_8RuYX2oHxFBA@ep-summer-dew-a103lngb-pooler.ap-southeast-1.aws.neon.tech/neondb'
+import os
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'postgresql://neondb_owner:npg_8RuYX2oHxFBA@ep-summer-dew-a103lngb-pooler.ap-southeast-1.aws.neon.tech/neondb')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db = SQLAlchemy(app)
 
