@@ -50,16 +50,17 @@ app.debug = True
 app.secret_key = 'your_secret_key_here'  # Required for session management
 
 # Database configuration
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///users.db'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://neondb_owner:npg_8RuYX2oHxFBA@ep-summer-dew-a103lngb-pooler.ap-southeast-1.aws.neon.tech/neondb'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db = SQLAlchemy(app)
 
 # User model
 class User(db.Model):
+    __tablename__ = 'users'
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
-    password_hash = db.Column(db.String(128))
+    password_hash = db.Column(db.Text)
     is_admin = db.Column(db.Boolean, default=False)
 
     def set_password(self, password):
@@ -71,7 +72,7 @@ class User(db.Model):
 # Diagnosis model
 class Diagnosis(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     patient_name = db.Column(db.String(120))
     age = db.Column(db.Integer)
     gender = db.Column(db.String(20))
@@ -883,6 +884,7 @@ def send_report(report_id):
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
 if __name__ == "__main__":
+    create_admin()  # Ensure admin user is created on startup
     import os
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port)
