@@ -598,34 +598,141 @@
                 justify-content: center;
             }
         }
+        .custom-sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            width: 260px;
+            background: linear-gradient(135deg, #f8fafc 60%, #e0e7ff 100%);
+            box-shadow: 2px 0 24px 0 rgba(65, 88, 208, 0.15), 0 2px 8px 0 rgba(200, 80, 192, 0.08);
+            z-index: 1051;
+            transform: translateX(-100%);
+            transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+            display: flex;
+            flex-direction: column;
+            padding: 2rem 1.5rem 1.5rem 1.5rem;
+            border-top-right-radius: 24px;
+            border-bottom-right-radius: 24px;
+        }
+        .custom-sidebar.open {
+            transform: translateX(0);
+        }
+        .sidebar-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 2rem;
+        }
+        .sidebar-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--primary-color);
+            letter-spacing: 1px;
+        }
+        .sidebar-close {
+            background: none;
+            border: none;
+            font-size: 2rem;
+            color: #333;
+            cursor: pointer;
+            border-radius: 50%;
+            transition: background 0.2s, color 0.2s;
+        }
+        .sidebar-close:hover {
+            background: #f3f4f6;
+            color: var(--primary-color);
+        }
+        .sidebar-links {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            flex: 1;
+        }
+        .sidebar-links .nav-item {
+            margin-bottom: 1.2rem;
+        }
+        .sidebar-links .nav-link {
+            color: #333;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: color 0.2s, background 0.2s, padding 0.2s;
+            border-radius: 12px;
+            padding: 0.5rem 1rem;
+        }
+        .sidebar-links .nav-link:hover {
+            color: #fff;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            padding-left: 1.5rem;
+        }
+        .sidebar-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0,0,0,0.6);
+            z-index: 1050;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .sidebar-overlay.open {
+            opacity: 1;
+            pointer-events: all;
+        }
+        .navbar-toggler {
+            border: none;
+            outline: none;
+        }
+        .navbar-toggler-icon {
+            background-image: url("data:image/svg+xml;charset=utf8,%3Csvg viewBox='0 0 30 30' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath stroke='rgba%2841, 41, 41, 0.7%29' stroke-width='2' stroke-linecap='round' stroke-miterlimit='10' d='M4 7h22M4 15h22M4 23h22'/%3E%3C/svg%3E");
+        }
     </style>
 </head>
 <body>
+    <!-- Sidebar Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <!-- Custom Sidebar -->
+    <div class="custom-sidebar" id="customSidebar">
+        <div class="sidebar-header">
+            <span class="sidebar-title">Menu</span>
+            <button class="sidebar-close" id="sidebarCloseBtn" aria-label="Close sidebar">&times;</button>
+        </div>
+        <ul class="sidebar-links">
+            {% if session.get('username') %}
+                <li class="nav-item welcome-text">
+                    <span class="nav-link"><i class="fas fa-user-circle"></i> Welcome, {{ session.get('username') }}</span>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ url_for('logout') }}" class="nav-link">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </a>
+                </li>
+            {% else %}
+                <li class="nav-item">
+                    <a href="{{ url_for('login') }}" class="nav-link">
+                        <i class="fas fa-sign-in-alt"></i> Login
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ url_for('register') }}" class="nav-link">
+                        <i class="fas fa-user-plus"></i> Register
+                    </a>
+                </li>
+            {% endif %}
+        </ul>
+    </div>
     <!-- Navigation Bar -->
-    <nav class="navbar navbar-expand-lg">
-        <div class="container">
-            <a class="navbar-brand" href="/">Disease Diagnosis System</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse justify-content-end" id="navbarNav">
-                <div class="auth-buttons">
-                    {% if session.get('username') %}
-                        <span class="welcome-text">
-                            <i class="fas fa-user-circle"></i> Welcome, {{ session.get('username') }}
-                        </span>
-                        <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">
-                            <i class="fas fa-sign-out-alt"></i> Logout
-                        </a>
-                    {% else %}
-                        <a href="{{ url_for('login') }}" class="btn btn-outline-primary">
-                            <i class="fas fa-sign-in-alt"></i> Login
-                        </a>
-                        <a href="{{ url_for('register') }}" class="btn btn-primary">
-                            <i class="fas fa-user-plus"></i> Register
-                        </a>
-                    {% endif %}
-                </div>
+    <nav class="navbar">
+        <div class="container d-flex align-items-center">
+            <div class="d-flex align-items-center">
+                <button class="navbar-toggler me-2" type="button" id="sidebarOpenBtn" aria-label="Open sidebar">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <a class="navbar-brand mb-0 h1" href="/">Disease Diagnosis System</a>
             </div>
         </div>
     </nav>
@@ -944,6 +1051,27 @@
                 showError('Error: ' + error.message);
                 console.error('Prediction error:', error);
             });
+        });
+
+        // Sidebar open/close logic
+        const sidebar = document.getElementById('customSidebar');
+        const overlay = document.getElementById('sidebarOverlay');
+        const openBtn = document.getElementById('sidebarOpenBtn');
+        const closeBtn = document.getElementById('sidebarCloseBtn');
+        openBtn.addEventListener('click', function() {
+            sidebar.classList.add('open');
+            overlay.classList.add('open');
+            document.body.style.overflow = 'hidden';
+        });
+        closeBtn.addEventListener('click', function() {
+            sidebar.classList.remove('open');
+            overlay.classList.remove('open');
+            document.body.style.overflow = '';
+        });
+        overlay.addEventListener('click', function() {
+            sidebar.classList.remove('open');
+            overlay.classList.remove('open');
+            document.body.style.overflow = '';
         });
     </script>
 </body>
