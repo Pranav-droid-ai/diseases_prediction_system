@@ -949,6 +949,14 @@ def test_email_config():
     
     return jsonify({'status': 'success', 'config': config_status})
 
+@app.route('/check_email_config', methods=['GET'])
+def check_email_config():
+    """Public endpoint to check if email is configured"""
+    return jsonify({
+        'email_configured': is_email_configured(),
+        'message': 'Email service is configured' if is_email_configured() else 'Email service is not configured'
+    })
+
 if __name__ == "__main__":
     create_admin()  # Ensure admin user is created on startup
     import os
