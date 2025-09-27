@@ -906,19 +906,27 @@ def send_report_email(to_email, report_id):
 @app.route('/send_report/<report_id>', methods=['POST'])
 def send_report(report_id):
     try:
+        logger.info(f"Email send request received for report_id: {report_id}")
         data = request.json or {}
         email = data.get('email')
+        logger.info(f"Email address: {email}")
+        
         if not email:
+            logger.error("No email address provided")
             return jsonify({'status': 'error', 'message': 'Email is required'}), 400
         
         # Check email configuration first
         if not is_email_configured():
+            logger.error("Email configuration is incomplete")
             return jsonify({'status': 'error', 'message': 'Email service is not configured. Please contact administrator.'}), 500
         
+        logger.info("Email configuration is valid, attempting to send email")
         success = send_report_email(email, report_id)
         if success:
+            logger.info(f"Email sent successfully to {email}")
             return jsonify({'status': 'success', 'message': 'Report sent successfully to your email'})
         else:
+            logger.error(f"Failed to send email to {email}")
             return jsonify({'status': 'error', 'message': 'Failed to send report. Please check your email address and try again.'}), 500
     except Exception as e:
         logger.error(f"Error in send_report: {str(e)}")
