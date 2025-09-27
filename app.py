@@ -110,6 +110,16 @@ SMTP_USERNAME = os.environ.get('SMTP_USERNAME')
 SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD')
 EMAIL_FROM = os.environ.get('EMAIL_FROM')
 
+# Check if email configuration is complete
+def is_email_configured():
+    """Check if all required email environment variables are set"""
+    required_vars = ['SMTP_SERVER', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'EMAIL_FROM']
+    missing_vars = [var for var in required_vars if not os.environ.get(var)]
+    if missing_vars:
+        logger.warning(f"Missing email configuration: {', '.join(missing_vars)}")
+        return False
+    return True
+
 def load_or_train_model():
     global X, model, symptoms_list, disease_classes
     
@@ -842,28 +852,53 @@ def static_files(filename):
         return "File not found", 404
 
 def send_report_email(to_email, report_id):
+    """Send diagnosis report via email"""
+    # Check if email is configured
+    if not is_email_configured():
+        logger.error("Email configuration is incomplete. Please set all required SMTP environment variables.")
+        return False
+    
     pdf_path = f"reports/{report_id}.pdf"
     html_path = f"reports/{report_id}.html"
-    msg = EmailMessage()
-    msg['Subject'] = 'Your Medical Diagnosis Report'
-    msg['From'] = EMAIL_FROM
-    msg['To'] = to_email
-    msg.set_content('Please find your medical diagnosis report attached.')
-    # Attach PDF if available, else HTML
-    if os.path.exists(pdf_path):
-        with open(pdf_path, 'rb') as f:
-            msg.add_attachment(f.read(), maintype='application', subtype='pdf', filename=f'Report_{report_id}.pdf')
-    elif os.path.exists(html_path):
-        with open(html_path, 'rb') as f:
-            msg.add_attachment(f.read(), maintype='text', subtype='html', filename=f'Report_{report_id}.html')
-    else:
+    
+    # Check if report file exists
+    if not os.path.exists(pdf_path) and not os.path.exists(html_path):
+        logger.error(f"Report file not found for ID: {report_id}")
         return False
+    
     try:
+        msg = EmailMessage()
+        msg['Subject'] = 'Your Medical Diagnosis Report'
+        msg['From'] = EMAIL_FROM
+        msg['To'] = to_email
+        msg.set_content('Please find your medical diagnosis report attached.')
+        
+        # Attach PDF if available, else HTML
+        if os.path.exists(pdf_path):
+            with open(pdf_path, 'rb') as f:
+                msg.add_attachment(f.read(), maintype='application', subtype='pdf', filename=f'Report_{report_id}.pdf')
+        elif os.path.exists(html_path):
+            with open(html_path, 'rb') as f:
+                msg.add_attachment(f.read(), maintype='text', subtype='html', filename=f'Report_{report_id}.html')
+        
+        # Send email
         with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
             server.starttls()
             server.login(SMTP_USERNAME, SMTP_PASSWORD)
             server.send_message(msg)
+        
+        logger.info(f"Email sent successfully to {to_email}")
         return True
+        
+    except smtplib.SMTPAuthenticationError as e:
+        logger.error(f"SMTP Authentication failed: {e}")
+        return False
+    except smtplib.SMTPRecipientsRefused as e:
+        logger.error(f"Recipient email refused: {e}")
+        return False
+    except smtplib.SMTPServerDisconnected as e:
+        logger.error(f"SMTP Server disconnected: {e}")
+        return False
     except Exception as e:
         logger.error(f"Error sending email: {e}")
         return False
@@ -875,14 +910,36 @@ def send_report(report_id):
         email = data.get('email')
         if not email:
             return jsonify({'status': 'error', 'message': 'Email is required'}), 400
+        
+        # Check email configuration first
+        if not is_email_configured():
+            return jsonify({'status': 'error', 'message': 'Email service is not configured. Please contact administrator.'}), 500
+        
         success = send_report_email(email, report_id)
         if success:
-            return jsonify({'status': 'success', 'message': 'Report sent successfully'})
+            return jsonify({'status': 'success', 'message': 'Report sent successfully to your email'})
         else:
-            return jsonify({'status': 'error', 'message': 'Failed to send report'}), 500
+            return jsonify({'status': 'error', 'message': 'Failed to send report. Please check your email address and try again.'}), 500
     except Exception as e:
         logger.error(f"Error in send_report: {str(e)}")
-        return jsonify({'status': 'error', 'message': str(e)}), 500
+        return jsonify({'status': 'error', 'message': 'An error occurred while sending the report'}), 500
+
+@app.route('/test_email_config', methods=['GET'])
+def test_email_config():
+    """Test endpoint to check email configuration (admin only)"""
+    if not session.get('is_admin'):
+        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 403
+    
+    config_status = {
+        'SMTP_SERVER': '✓' if SMTP_SERVER else '✗',
+        'SMTP_PORT': '✓' if SMTP_PORT else '✗',
+        'SMTP_USERNAME': '✓' if SMTP_USERNAME else '✗',
+        'SMTP_PASSWORD': '✓' if SMTP_PASSWORD else '✗',
+        'EMAIL_FROM': '✓' if EMAIL_FROM else '✗',
+        'is_configured': is_email_configured()
+    }
+    
+    return jsonify({'status': 'success', 'config': config_status})
 
 if __name__ == "__main__":
     create_admin()  # Ensure admin user is created on startup
