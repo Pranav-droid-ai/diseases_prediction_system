@@ -23,6 +23,7 @@ from io import StringIO
 import shutil
 import smtplib
 from email.message import EmailMessage
+import requests
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import func
 import matplotlib.pyplot as plt
@@ -103,22 +104,77 @@ if not os.path.exists('reports'):
 if not os.path.exists('static'):
     os.makedirs('static')
 
-# SMTP configuration (set these as environment variables in Render)
+# Email configuration (set these as environment variables in Render)
 SMTP_SERVER = os.environ.get('SMTP_SERVER')
 SMTP_PORT = int(os.environ.get('SMTP_PORT', 587))
 SMTP_USERNAME = os.environ.get('SMTP_USERNAME')
 SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD')
 EMAIL_FROM = os.environ.get('EMAIL_FROM')
 
+# SendGrid API configuration (alternative to SMTP)
+SENDGRID_API_KEY = os.environ.get('SENDGRID_API_KEY')
+SENDGRID_FROM_EMAIL = os.environ.get('SENDGRID_FROM_EMAIL', EMAIL_FROM)
+
 # Check if email configuration is complete
 def is_email_configured():
-    """Check if all required email environment variables are set"""
+    """Check if email is configured via SMTP or SendGrid"""
+    # Check SendGrid first (preferred for hosting platforms)
+    if SENDGRID_API_KEY and SENDGRID_FROM_EMAIL:
+        return True
+    
+    # Fallback to SMTP
     required_vars = ['SMTP_SERVER', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'EMAIL_FROM']
     missing_vars = [var for var in required_vars if not os.environ.get(var)]
     if missing_vars:
         logger.warning(f"Missing email configuration: {', '.join(missing_vars)}")
         return False
     return True
+
+def send_email_via_sendgrid(to_email, subject, content, attachment_path=None):
+    """Send email using SendGrid API"""
+    try:
+        url = "https://api.sendgrid.com/v3/mail/send"
+        
+        # Prepare email data
+        email_data = {
+            "personalizations": [{
+                "to": [{"email": to_email}],
+                "subject": subject
+            }],
+            "from": {"email": SENDGRID_FROM_EMAIL},
+            "content": [{
+                "type": "text/plain",
+                "value": content
+            }]
+        }
+        
+        # Add attachment if provided
+        if attachment_path and os.path.exists(attachment_path):
+            with open(attachment_path, 'rb') as f:
+                attachment_data = base64.b64encode(f.read()).decode()
+                email_data["attachments"] = [{
+                    "content": attachment_data,
+                    "filename": os.path.basename(attachment_path),
+                    "type": "application/pdf" if attachment_path.endswith('.pdf') else "text/html"
+                }]
+        
+        headers = {
+            "Authorization": f"Bearer {SENDGRID_API_KEY}",
+            "Content-Type": "application/json"
+        }
+        
+        response = requests.post(url, json=email_data, headers=headers)
+        
+        if response.status_code == 202:
+            logger.info(f"Email sent successfully via SendGrid to {to_email}")
+            return True
+        else:
+            logger.error(f"SendGrid API error: {response.status_code} - {response.text}")
+            return False
+            
+    except Exception as e:
+        logger.error(f"SendGrid error: {e}")
+        return False
 
 def load_or_train_model():
     global X, model, symptoms_list, disease_classes
@@ -855,7 +911,7 @@ def send_report_email(to_email, report_id):
     """Send diagnosis report via email"""
     # Check if email is configured
     if not is_email_configured():
-        logger.error("Email configuration is incomplete. Please set all required SMTP environment variables.")
+        logger.error("Email configuration is incomplete. Please set SendGrid API key or SMTP environment variables.")
         return False
     
     pdf_path = f"reports/{report_id}.pdf"
@@ -866,6 +922,19 @@ def send_report_email(to_email, report_id):
         logger.error(f"Report file not found for ID: {report_id}")
         return False
     
+    # Try SendGrid first (preferred for hosting platforms)
+    if SENDGRID_API_KEY and SENDGRID_FROM_EMAIL:
+        logger.info("Attempting to send email via SendGrid API")
+        attachment_path = pdf_path if os.path.exists(pdf_path) else html_path
+        return send_email_via_sendgrid(
+            to_email=to_email,
+            subject='Your Medical Diagnosis Report',
+            content='Please find your medical diagnosis report attached.',
+            attachment_path=attachment_path
+        )
+    
+    # Fallback to SMTP
+    logger.info("Attempting to send email via SMTP")
     try:
         msg = EmailMessage()
         msg['Subject'] = 'Your Medical Diagnosis Report'
