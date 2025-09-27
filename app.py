@@ -957,6 +957,44 @@ def check_email_config():
         'message': 'Email service is configured' if is_email_configured() else 'Email service is not configured'
     })
 
+@app.route('/test_send_email', methods=['POST'])
+def test_send_email():
+    """Test endpoint to debug email sending"""
+    try:
+        logger.info("Test email endpoint called")
+        data = request.json or {}
+        email = data.get('email', 'test@example.com')
+        logger.info(f"Test email to: {email}")
+        
+        # Test email configuration
+        if not is_email_configured():
+            logger.error("Email not configured in test")
+            return jsonify({'status': 'error', 'message': 'Email not configured'}), 500
+        
+        # Try to send a simple test email
+        try:
+            msg = EmailMessage()
+            msg['Subject'] = 'Test Email from Disease Diagnosis System'
+            msg['From'] = EMAIL_FROM
+            msg['To'] = email
+            msg.set_content('This is a test email to verify email functionality.')
+            
+            with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
+                server.starttls()
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+                server.send_message(msg)
+            
+            logger.info(f"Test email sent successfully to {email}")
+            return jsonify({'status': 'success', 'message': 'Test email sent successfully'})
+            
+        except Exception as e:
+            logger.error(f"Test email failed: {e}")
+            return jsonify({'status': 'error', 'message': f'Email sending failed: {str(e)}'}), 500
+            
+    except Exception as e:
+        logger.error(f"Test endpoint error: {e}")
+        return jsonify({'status': 'error', 'message': f'Test failed: {str(e)}'}), 500
+
 if __name__ == "__main__":
     create_admin()  # Ensure admin user is created on startup
     import os
