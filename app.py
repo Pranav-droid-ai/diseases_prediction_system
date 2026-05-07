@@ -38,10 +38,18 @@ print(f"Python version: {sys.version}")
 ON_RENDER = os.environ.get("RENDER", False)
 if ON_RENDER:
     WKHTMLTOPDF_PATH = '/usr/bin/wkhtmltopdf'
-    pdfkit_config = pdfkit.configuration(wkhtmltopdf=WKHTMLTOPDF_PATH)
+    try:
+        pdfkit_config = pdfkit.configuration(wkhtmltopdf=WKHTMLTOPDF_PATH)
+    except Exception as e:
+        logger.warning(f"wkhtmltopdf not available on Render; PDF export disabled. {e}")
+        pdfkit_config = None
 else:
     WKHTMLTOPDF_PATH = r'C:\Users\LENOVO\OneDrive\Desktop\wkhtmltopdf\bin\wkhtmltopdf.exe'
-    pdfkit_config = pdfkit.configuration(wkhtmltopdf=WKHTMLTOPDF_PATH)
+    try:
+        pdfkit_config = pdfkit.configuration(wkhtmltopdf=WKHTMLTOPDF_PATH)
+    except Exception as e:
+        logger.warning(f"wkhtmltopdf not available locally; PDF export disabled. {e}")
+        pdfkit_config = None
 
 app = Flask(__name__)
 app.debug = True
