@@ -176,33 +176,8 @@
                                         <div class="card h-100">
                                             <div class="card-body">
                                                 <h6 class="card-title">Email Settings</h6>
-                                                <div class="mb-3">
-                                                    <label for="emailFrom" class="form-label">From Email</label>
-                                                    <input type="email" class="form-control" id="emailFrom" name="email_from" value="{{ settings.email_from }}">
-                                                </div>
-                                                <div class="mb-3">
-                                                    <label for="emailHost" class="form-label">SMTP Host</label>
-                                                    <input type="text" class="form-control" id="emailHost" name="email_host" value="{{ settings.email_host }}">
-                                                </div>
-                                                <div class="row mb-3">
-                                                    <div class="col-md-6">
-                                                        <label for="emailPort" class="form-label">SMTP Port</label>
-                                                        <input type="number" class="form-control" id="emailPort" name="email_port" value="{{ settings.email_port }}">
-                                                    </div>
-                                                    <div class="col-md-6">
-                                                        <label for="emailSecurity" class="form-label">Security</label>
-                                                        <select class="form-select" id="emailSecurity" name="email_security">
-                                                            <option value="none" {% if settings.email_security == 'none' %}selected{% endif %}>None</option>
-                                                            <option value="ssl" {% if settings.email_security == 'ssl' %}selected{% endif %}>SSL</option>
-                                                            <option value="tls" {% if settings.email_security == 'tls' %}selected{% endif %}>TLS</option>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="mb-3">
-                                                    <div class="form-check form-switch">
-                                                        <input class="form-check-input" type="checkbox" id="sendWelcomeEmail" name="send_welcome_email" {% if settings.send_welcome_email %}checked{% endif %}>
-                                                        <label class="form-check-label" for="sendWelcomeEmail">Send welcome email to new users</label>
-                                                    </div>
+                                                <div class="alert alert-info mb-0">
+                                                    Email sending is disabled in this project build.
                                                 </div>
                                             </div>
                                         </div>

@@ -776,9 +776,6 @@
                                 <option value="Other">Other</option>
                             </select>
                         </div>
-                        <div class="col-md-4">
-                            <input type="email" class="form-control" id="patientEmail" placeholder="Email" required>
-                        </div>
                     </div>
                 </div>
                 <div class="symptom-search">
@@ -934,9 +931,8 @@
             const name = document.getElementById('patientName').value.trim();
             const age = document.getElementById('patientAge').value.trim();
             const gender = document.getElementById('patientGender').value.trim();
-            const email = document.getElementById('patientEmail').value.trim();
-            if (!name || !age || !gender || !email) {
-                showError('Please fill in Name, Age, Gender, and Email.');
+            if (!name || !age || !gender) {
+                showError('Please fill in Name, Age, and Gender.');
                 return;
             }
             if (selectedSymptoms.size === 0) {
@@ -954,8 +950,7 @@
             const patientInfo = {
                 name,
                 age,
-                gender,
-                email
+                gender
             };
 
             fetch('/predict', {

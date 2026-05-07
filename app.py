@@ -287,11 +287,10 @@ def predict():
         name = patient_info.get('name', '').strip()
         age = patient_info.get('age', '').strip()
         gender = patient_info.get('gender', '').strip()
-        email = patient_info.get('email', '').strip()
-        if not name or not age or not gender or not email:
+        if not name or not age or not gender:
             return jsonify({
                 'status': 'error',
-                'message': 'Name, Age, Gender, and Email are required.'
+                'message': 'Name, Age, and Gender are required.'
             }), 400
         
         # Create input vector
